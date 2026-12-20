@@ -1,2 +1,2 @@
-# sidewave
-Music streaming web app made using Claude
+# Groovy
+# Music streaming web app made using Claude
