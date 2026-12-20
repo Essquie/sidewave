@@ -1,4 +1,4 @@
-Sidewave
+Groovy
 
 Setup (Termux): pkg update && pkg install python unzip ffmpeg ; termux-setup-storage
 Install: unzip -o ~/storage/downloads/sidewave.zip -d ~
@@ -30,3 +30,19 @@ Listening parties
 - Parties live in memory and end when the server restarts.
 - A phone chosen remotely may need one tap on "Tap to start audio" (browser rule).
 - "Choose speaker or headphones" works only in browsers that support it (mostly Chrome).
+
+Look and feel
+- Material You style, light and dark themes (button at the top right; remembered per device).
+- Library tabs: Songs, Artists, Recent, Liked, Playlists. Artists come from "Artist - Title.mp3" file names,
+  otherwise from the folder name. Recent is saved per account.
+- Layout adapts: phone = bottom navigation + tap the mini player for the full player;
+  tablet/desktop = side navigation rail + player bar.
+
+Admin tools
+- The admin sees a pencil button on every song: edit the song name and artist. Saved on the server, shown to everyone,
+  and the library re-sorts by artist automatically. "Reset to file name" undoes it.
+- Edits are kept in data/users.json together with accounts, so back that file up.
+
+Party playback
+- The playing phone tells the server when a song ends, so songs switch together without repeating the opening seconds.
+- Small timing drift is corrected by nudging the speed; only large drift makes the player jump.

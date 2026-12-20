@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sidewave: stream a music folder. Usage: SIDEWAVE_CODE=... python server.py [folder]"""
+"""Groovy: stream a music folder. Usage: SIDEWAVE_CODE=... python server.py [folder]"""
 import hashlib, hmac, json, os, re, secrets, subprocess, sys, threading, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from http.cookies import SimpleCookie
@@ -18,11 +18,12 @@ TYPES = {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".aac": "audio/aac", ".ogg":
 songs = {}
 DATA = Path(__file__).with_name("data")
 DB = DATA / "users.json"
-db = {"users": {}, "sessions": {}, "requests": []}
+db = {"users": {}, "sessions": {}, "requests": [], "meta": {}}
 dblock = threading.Lock()
 if DB.exists():
     db = json.loads(DB.read_text())
 db.setdefault("requests", [])
+db.setdefault("meta", {})
 
 def save_db():
     DATA.mkdir(mode=0o700, exist_ok=True)
@@ -63,7 +64,7 @@ def clean_library(d):
         for name, l in list(d["playlists"].items())[:50]:
             if isinstance(name, str) and 1 <= len(name) <= 40 and not name.startswith("__"):
                 lists[name] = ids(l)
-    return {"liked": ids(d.get("liked")), "playlists": lists}
+    return {"liked": ids(d.get("liked")), "playlists": lists, "recent": ids(d.get("recent"))[:30]}
 
 CACHE = Path(__file__).with_name("cache")
 LOCK = threading.Lock()  # one conversion at a time, to spare the phone
@@ -81,6 +82,14 @@ def low_copy(key, source):
             tmp.replace(out)
     return out
 
+def meta(p):
+    """Title and artist from 'Artist - Title.mp3', else the folder name."""
+    if " - " in p.stem:
+        a, t = (x.strip() for x in p.stem.split(" - ", 1))
+        if a and t:
+            return {"t": t, "a": a}
+    return {"t": p.stem, "a": p.parent.name if p.parent != ROOT else "Unknown artist"}
+
 def scan():
     found = {}
     for p in sorted(ROOT.rglob("*"), key=lambda p: p.name.lower()):
@@ -89,7 +98,8 @@ def scan():
             found[key] = p
     songs.clear()
     songs.update(found)
-    return [{"id": k, "t": p.stem, "a": p.parent.name} for k, p in found.items()]
+    out = [{"id": k, **meta(p), **db["meta"].get(k, {})} for k, p in found.items()]
+    return sorted(out, key=lambda s: (s["a"].lower(), s["t"].lower()))  # library is always sorted by artist
 
 # ---- listening parties (kept in memory; they end when the server stops) ----
 parties = {}
@@ -108,7 +118,7 @@ def p_advance(p, at):
         p_push(p)
         p.update(song=p["queue"].pop(0), pos=0.0, ts=at, playing=True, dur=None)
     else:
-        p.update(pos=p["dur"], ts=at, playing=False)
+        p.update(pos=0.0, ts=at, playing=False)
 
 def p_next(p, now):
     if p["queue"]:
@@ -117,8 +127,9 @@ def p_next(p, now):
         p.update(pos=0.0, ts=now, playing=False)
 
 def p_tick(p, now):
-    while p["playing"] and p["dur"] and p_pos(p, now) >= p["dur"]:
-        p_advance(p, p["ts"] + p["dur"] - p["pos"])
+    # fallback only: the playing phone normally reports "ended" first (see p_act)
+    while p["playing"] and p["dur"] and p_pos(p, now) >= p["dur"] + 1.5:
+        p_advance(p, p["ts"] + p["dur"] + 1.5 - p["pos"])
 
 def p_leave(p, u):
     p["members"].pop(u, None)
@@ -161,8 +172,12 @@ def p_start(p, sid, now, push=True):
         p_push(p)
     p.update(song=sid, pos=0.0, ts=now, playing=True, dur=None)
 
-def p_act(p, u, a, now):
+def p_act(p, u, a, now, key=""):
     k = a.get("act")
+    if k == "ended":  # only the phone that is playing may say a song finished, and only once
+        if key == p_player(p, now) and a.get("sid") == p["song"] and p["playing"] and p_pos(p, now) >= 1:
+            p_next(p, now)
+        return None
     if k == "queue":
         sid = a.get("id")
         if sid not in songs:
@@ -191,7 +206,7 @@ def p_act(p, u, a, now):
         except (TypeError, ValueError):
             return "Bad value"
         t = max(0.0, x) if k == "seek" else pos + max(-600.0, min(600.0, x))
-        if k == "skip" and p["dur"] and t >= p["dur"]:
+        if p["dur"] and t >= p["dur"] - (0 if k == "skip" else 0.5):
             p_next(p, now)
         else:
             p.update(pos=min(max(t, 0.0), p["dur"]) if p["dur"] else max(t, 0.0), ts=now)
@@ -220,7 +235,7 @@ def p_view(p, u, now):
             "devices": [{"id": k, "user": uu, "name": v["name"]} for k, (uu, v) in devs.items()]}
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "Sidewave"
+    server_version = "Groovy"
     sys_version = ""
     timeout = 30  # drop slow or stalled connections
 
@@ -308,6 +323,8 @@ class Handler(BaseHTTPRequestHandler):
                     db["sessions"].pop(hashlib.sha256(token.value.encode()).hexdigest(), None)
                     save_db()
             return self.send_json({"ok": True}, cookie=("", 0))
+        if path == "/api/songs/edit":
+            return self.song_edit(d)
         if path.startswith("/api/party/"):
             return self.party_post(path, d)
         if path.startswith("/api/requests"):
@@ -387,6 +404,25 @@ class Handler(BaseHTTPRequestHandler):
             return self.fail(err)
         self.send_json({"ok": True})
 
+    def song_edit(self, d):
+        name = self.need_user()
+        if not name:
+            return
+        if not ADMIN or name != ADMIN:
+            return self.fail("Only the admin can edit songs", 403)
+        sid = str(d.get("id", ""))
+        if sid not in songs:
+            return self.fail("Unknown song", 404)
+        clean = lambda v: " ".join(str(v or "").split())[:80]
+        t, a = clean(d.get("title")), clean(d.get("artist"))
+        with dblock:
+            if d.get("reset") or not (t or a):
+                db["meta"].pop(sid, None)
+            else:
+                db["meta"][sid] = {k: v for k, v in (("t", t), ("a", a)) if v}
+            save_db()
+        self.send_json({"ok": True})
+
     def party_post(self, path, d):
         u = self.need_user()
         if not u:
@@ -440,7 +476,7 @@ class Handler(BaseHTTPRequestHandler):
                     p_touch(p, u, dev, name, now)
                     p_tick(p, now)
                     a = d.get("do")
-                    msg = p_act(p, u, a, now) if isinstance(a, dict) else None
+                    msg = p_act(p, u, a, now, f"{u}:{dev}") if isinstance(a, dict) else None
                     sid, dur = d.get("sid"), d.get("dur")
                     if (p["dur"] is None and sid == p["song"] and isinstance(dur, (int, float)) and 5 < dur < 7200
                             and p_player(p, now) == f"{u}:{dev}"):
@@ -483,7 +519,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/me":
             u = db["users"][name]
             self.send_json({"user": name, "admin": bool(ADMIN) and name == ADMIN,
-                            "liked": u["liked"], "playlists": u["playlists"]})
+                            "liked": u["liked"], "playlists": u["playlists"], "recent": u.get("recent", [])})
         elif path == "/api/requests":
             mine = [r for r in db["requests"] if name == ADMIN or r["u"] == name]
             self.send_json(sorted(mine, key=lambda r: -r["ts"]))
