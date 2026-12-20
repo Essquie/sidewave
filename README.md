@@ -1,2 +1,2 @@
 # sidewave
-Music streaming web app 
+Music streaming web app made using Claude
