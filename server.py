@@ -1,0 +1,569 @@
+#!/usr/bin/env python3
+"""Sidewave: stream a music folder. Usage: SIDEWAVE_CODE=... python server.py [folder]"""
+import hashlib, hmac, json, os, re, secrets, subprocess, sys, threading, time
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from http.cookies import SimpleCookie
+from pathlib import Path
+from urllib.parse import urlparse
+
+ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else "~/storage/shared/Music").expanduser()
+CODE = os.environ.get("SIDEWAVE_CODE", "")  # invite code needed to sign up
+ADMIN = os.environ.get("SIDEWAVE_ADMIN", "").strip().lower()  # username that sees all song requests
+PORT = int(os.environ.get("PORT", 8000))
+HOST = os.environ.get("HOST", "127.0.0.1")  # your Tailscale IP
+PAGE = Path(__file__).with_name("index.html")
+APPJS = Path(__file__).with_name("app.js")
+TYPES = {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".aac": "audio/aac", ".ogg": "audio/ogg",
+         ".opus": "audio/ogg", ".flac": "audio/flac", ".wav": "audio/wav"}
+songs = {}
+DATA = Path(__file__).with_name("data")
+DB = DATA / "users.json"
+db = {"users": {}, "sessions": {}, "requests": []}
+dblock = threading.Lock()
+if DB.exists():
+    db = json.loads(DB.read_text())
+db.setdefault("requests", [])
+
+def save_db():
+    DATA.mkdir(mode=0o700, exist_ok=True)
+    tmp = DB.with_suffix(".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)  # owner-only file
+    with os.fdopen(fd, "w") as f:
+        json.dump(db, f)
+    tmp.replace(DB)
+
+fails = {}
+flock = threading.Lock()
+
+def too_many(key, limit=8, window=600):
+    """True when this key has failed `limit` times in the last `window` seconds."""
+    now = time.time()
+    with flock:
+        if len(fails) > 5000:
+            for k in [k for k, v in fails.items() if not v or now - v[-1] > window]:
+                del fails[k]
+        hits = [t for t in fails.get(key, []) if now - t < window]
+        fails[key] = hits
+        return len(hits) >= limit
+
+def note_fail(key):
+    with flock:
+        fails.setdefault(key, []).append(time.time())
+
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+       "media-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+
+def hash_pw(pw, salt):
+    return hashlib.scrypt(pw.encode(), salt=salt, n=2**14, r=8, p=1, dklen=32).hex()
+
+def clean_library(d):
+    ids = lambda l: [i for i in l if isinstance(i, str) and len(i) <= 32][:5000] if isinstance(l, list) else []
+    lists = {}
+    if isinstance(d.get("playlists"), dict):
+        for name, l in list(d["playlists"].items())[:50]:
+            if isinstance(name, str) and 1 <= len(name) <= 40 and not name.startswith("__"):
+                lists[name] = ids(l)
+    return {"liked": ids(d.get("liked")), "playlists": lists}
+
+CACHE = Path(__file__).with_name("cache")
+LOCK = threading.Lock()  # one conversion at a time, to spare the phone
+
+def low_copy(key, source):
+    """Return a 64 kbps copy, converting on first request."""
+    CACHE.mkdir(exist_ok=True)
+    out = CACHE / f"{key}-{int(source.stat().st_mtime)}.m4a"
+    with LOCK:
+        if not out.exists():
+            tmp = out.with_suffix(".part")
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(source), "-vn",
+                            "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart",
+                            "-f", "mp4", str(tmp)], check=True, timeout=600)
+            tmp.replace(out)
+    return out
+
+def scan():
+    found = {}
+    for p in sorted(ROOT.rglob("*"), key=lambda p: p.name.lower()):
+        if p.suffix.lower() in TYPES and p.is_file() and p.resolve().is_relative_to(ROOT.resolve()):
+            key = hashlib.sha1(str(p.relative_to(ROOT)).encode()).hexdigest()[:16]
+            found[key] = p
+    songs.clear()
+    songs.update(found)
+    return [{"id": k, "t": p.stem, "a": p.parent.name} for k, p in found.items()]
+
+# ---- listening parties (kept in memory; they end when the server stops) ----
+parties = {}
+plock = threading.Lock()
+CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+def p_pos(p, now):
+    return p["pos"] + (now - p["ts"] if p["playing"] else 0)
+
+def p_push(p):
+    if p["song"]:
+        p["history"] = (p["history"] + [p["song"]])[-50:]
+
+def p_advance(p, at):
+    if p["queue"]:
+        p_push(p)
+        p.update(song=p["queue"].pop(0), pos=0.0, ts=at, playing=True, dur=None)
+    else:
+        p.update(pos=p["dur"], ts=at, playing=False)
+
+def p_next(p, now):
+    if p["queue"]:
+        p_advance(p, now)
+    else:
+        p.update(pos=0.0, ts=now, playing=False)
+
+def p_tick(p, now):
+    while p["playing"] and p["dur"] and p_pos(p, now) >= p["dur"]:
+        p_advance(p, p["ts"] + p["dur"] - p["pos"])
+
+def p_leave(p, u):
+    p["members"].pop(u, None)
+    if not p["members"]:
+        parties.pop(p["code"], None)
+    elif p["host"] == u:
+        p["host"] = next(iter(p["members"]))
+
+def p_reap(now):
+    for p in list(parties.values()):
+        for u, m in list(p["members"].items()):
+            if now - max(v["seen"] for v in m["dev"].values()) > 60:
+                p_leave(p, u)
+        if p["code"] in parties and now - p["born"] > 43200:
+            parties.pop(p["code"], None)
+
+def p_touch(p, u, dev, name, now):
+    m = p["members"].setdefault(u, {"dev": {}})
+    for i in [i for i, v in m["dev"].items() if now - v["seen"] > 300]:
+        del m["dev"][i]
+    if dev not in m["dev"] and len(m["dev"]) >= 5:
+        del m["dev"][min(m["dev"], key=lambda i: m["dev"][i]["seen"])]
+    m["dev"][dev] = {"name": name, "seen": now}
+
+def p_devices(p, now):
+    """Every phone currently in the party, keyed 'user:device'."""
+    return {f"{u}:{i}": (u, v) for u, m in p["members"].items() for i, v in m["dev"].items() if now - v["seen"] < 12}
+
+def p_player(p, now):
+    """The ONE device that plays audio. Falls back to the host's, then any, if it disappears."""
+    devs = p_devices(p, now)
+    if p["player"] in devs or not devs:
+        return p["player"]
+    pool = [k for k, (u, v) in devs.items() if u == p["host"]] or list(devs)
+    p["player"] = max(pool, key=lambda k: devs[k][1]["seen"])
+    return p["player"]
+
+def p_start(p, sid, now, push=True):
+    if push:
+        p_push(p)
+    p.update(song=sid, pos=0.0, ts=now, playing=True, dur=None)
+
+def p_act(p, u, a, now):
+    k = a.get("act")
+    if k == "queue":
+        sid = a.get("id")
+        if sid not in songs:
+            return "Unknown song"
+        if p["song"] is None:
+            return p_start(p, sid, now)
+        if len(p["queue"]) >= 50:
+            return "The queue is full"
+        p["queue"].append(sid)
+        return None
+    if k == "device":
+        if str(a.get("dev")) in p_devices(p, now):
+            p["player"] = str(a["dev"])
+            return None
+        return "That phone is not available"
+    pos = p_pos(p, now)
+    if k == "play" and p["song"]:
+        if p["dur"] and pos >= p["dur"]:
+            pos = 0.0
+        p.update(pos=pos, ts=now, playing=True)
+    elif k == "pause":
+        p.update(pos=pos, ts=now, playing=False)
+    elif k in ("seek", "skip"):
+        try:
+            x = float(a.get("pos" if k == "seek" else "by"))
+        except (TypeError, ValueError):
+            return "Bad value"
+        t = max(0.0, x) if k == "seek" else pos + max(-600.0, min(600.0, x))
+        if k == "skip" and p["dur"] and t >= p["dur"]:
+            p_next(p, now)
+        else:
+            p.update(pos=min(max(t, 0.0), p["dur"]) if p["dur"] else max(t, 0.0), ts=now)
+    elif k == "set":
+        if a.get("id") not in songs:
+            return "Unknown song"
+        p_start(p, a["id"], now)
+    elif k == "next" and p["song"]:
+        p_next(p, now)
+    elif k == "prev" and p["song"]:
+        if pos > 3 or not p["history"]:
+            p.update(pos=0.0, ts=now)
+        else:
+            before = p["history"].pop()
+            p["queue"] = ([p["song"]] + p["queue"])[:50]
+            p_start(p, before, now, push=False)
+    elif k not in ("play", "pause", "next", "prev"):
+        return "Unknown action"
+    return None
+
+def p_view(p, u, now):
+    devs = p_devices(p, now)
+    return {"now": now, "code": p["code"], "host": p["host"], "song": p["song"], "playing": p["playing"],
+            "pos": p["pos"], "ts": p["ts"], "dur": p["dur"], "queue": p["queue"], "members": list(p["members"]),
+            "player": p_player(p, now),
+            "devices": [{"id": k, "user": uu, "name": v["name"]} for k, (uu, v) in devs.items()]}
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "Sidewave"
+    sys_version = ""
+    timeout = 30  # drop slow or stalled connections
+
+    def end_headers(self):
+        for k, v in (("Content-Security-Policy", CSP), ("X-Content-Type-Options", "nosniff"),
+                     ("X-Frame-Options", "DENY"), ("Referrer-Policy", "no-referrer"),
+                     ("Cross-Origin-Opener-Policy", "same-origin"), ("Cross-Origin-Resource-Policy", "same-origin"),
+                     ("Permissions-Policy", "camera=(), microphone=(), geolocation=()")):
+            self.send_header(k, v)
+        if self.headers.get("X-Forwarded-Proto") == "https":
+            self.send_header("Strict-Transport-Security", "max-age=31536000")
+        super().end_headers()
+
+    def ip(self):
+        a = self.client_address[0]
+        if a in ("127.0.0.1", "::1"):  # behind the tunnel on this phone
+            fwd = self.headers.get("CF-Connecting-IP") or self.headers.get("X-Forwarded-For", "").split(",")[-1]
+            return (fwd.strip() or a)[:45]
+        return a
+
+    def same_origin(self):
+        o = self.headers.get("Origin")
+        return not o or urlparse(o).netloc == self.headers.get("Host")
+    def user(self):
+        token = SimpleCookie(self.headers.get("Cookie", "")).get("sw")
+        if token:
+            sess = db["sessions"].get(hashlib.sha256(token.value.encode()).hexdigest())
+            if sess and sess["exp"] > time.time() and sess["u"] in db["users"]:
+                return sess["u"]
+        return None
+
+    def need_user(self):
+        u = self.user()
+        if not u:
+            self.send_json({"error": "Please sign in"}, 401)
+        return u
+
+    def body(self):
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return None
+        if not 0 <= n <= 65536 or "application/json" not in self.headers.get("Content-Type", ""):
+            return None
+        try:
+            d = json.loads(self.rfile.read(n) or b"{}")
+            return d if isinstance(d, dict) else None
+        except ValueError:
+            return None
+
+    def send_json(self, obj, code=200, cookie=None):
+        body = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        if cookie:
+            https = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
+            self.send_header("Set-Cookie", f"sw={cookie[0]}; Max-Age={cookie[1]}; Path=/; HttpOnly; SameSite=Lax{https}")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def fail(self, msg, code=400):
+        self.send_json({"error": msg}, code)
+
+    def start_session(self, name):
+        token = secrets.token_urlsafe(32)
+        now = time.time()
+        with dblock:
+            db["sessions"] = {k: v for k, v in db["sessions"].items() if v["exp"] > now}
+            db["sessions"][hashlib.sha256(token.encode()).hexdigest()] = {"u": name, "exp": now + 30 * 86400}
+            save_db()
+        self.send_json({"user": name}, cookie=(token, 30 * 86400))
+
+    def do_POST(self):
+        path = self.path.split("?")[0]
+        if not self.same_origin():
+            return self.fail("Blocked", 403)
+        d = self.body()
+        if d is None:
+            return self.fail("Bad request")
+        if path == "/api/logout":
+            token = SimpleCookie(self.headers.get("Cookie", "")).get("sw")
+            if token:
+                with dblock:
+                    db["sessions"].pop(hashlib.sha256(token.value.encode()).hexdigest(), None)
+                    save_db()
+            return self.send_json({"ok": True}, cookie=("", 0))
+        if path.startswith("/api/party/"):
+            return self.party_post(path, d)
+        if path.startswith("/api/requests"):
+            return self.requests_post(path, d)
+        name = str(d.get("username", "")).strip().lower()
+        pw = str(d.get("password", ""))
+        if path == "/api/signup":
+            ip = self.ip()
+            if too_many(("ip", ip)):
+                return self.fail("Too many attempts. Try again in a few minutes.", 429)
+            if not hmac.compare_digest(str(d.get("code", "")).encode(), CODE.encode()):
+                note_fail(("ip", ip))
+                print(f"Wrong invite code from {ip}")
+                return self.fail("Wrong invite code", 403)
+            if not re.fullmatch(r"[a-z0-9_]{3,20}", name):
+                return self.fail("Username: 3-20 letters, numbers or _")
+            if ADMIN and ADMIN not in db["users"] and name != ADMIN:
+                return self.fail("Sign-ups open once the admin account exists", 403)
+            if not 10 <= len(pw) <= 200 or name in pw.lower():
+                return self.fail("Password: 10+ characters, not containing your username")
+            with dblock:
+                if name in db["users"]:
+                    return self.fail("That username is taken", 409)
+                salt = secrets.token_bytes(16)
+                db["users"][name] = {"salt": salt.hex(), "hash": hash_pw(pw, salt), "liked": [], "playlists": {}}
+                save_db()
+            return self.start_session(name)
+        if path == "/api/login":
+            ip = self.ip()
+            if too_many(("ip", ip)) or too_many(("user", name[:40]), 15):
+                return self.fail("Too many attempts. Try again in a few minutes.", 429)
+            u = db["users"].get(name)
+            salt = bytes.fromhex(u["salt"]) if u else bytes(16)
+            ok = hmac.compare_digest(hash_pw(pw, salt), u["hash"] if u else "0" * 64)
+            if u and ok:
+                return self.start_session(name)
+            note_fail(("ip", ip))
+            note_fail(("user", name[:40]))
+            print(f"Failed login for '{name[:20]}' from {ip}")
+            return self.fail("Wrong username or password", 401)
+        self.send_error(404)
+
+    def requests_post(self, path, d):
+        name = self.need_user()
+        if not name:
+            return
+        err = None
+        with dblock:
+            reqs = db["requests"]
+            if path == "/api/requests":
+                text = " ".join(str(d.get("text", "")).split())
+                mine = [r for r in reqs if r["u"] == name and not r["done"]]
+                if not 2 <= len(text) <= 120:
+                    err = "Write 2-120 characters"
+                elif len(mine) >= 5:
+                    err = "You already have 5 open requests"
+                elif len(reqs) >= 500:
+                    err = "The request list is full right now"
+                elif any(r["t"].lower() == text.lower() for r in mine):
+                    err = "You already requested that"
+                else:
+                    reqs.append({"id": secrets.token_hex(4), "u": name, "t": text, "ts": int(time.time()), "done": False})
+            elif path in ("/api/requests/done", "/api/requests/delete"):
+                r = next((r for r in reqs if r["id"] == str(d.get("id", ""))), None)
+                is_admin = bool(ADMIN) and name == ADMIN
+                if not r or not (is_admin or (r["u"] == name and path.endswith("delete"))):
+                    err = "Not allowed"
+                elif path.endswith("delete"):
+                    reqs.remove(r)
+                else:
+                    r["done"] = bool(d.get("done"))
+            else:
+                return self.send_error(404)
+            if not err:
+                save_db()
+        if err:
+            return self.fail(err)
+        self.send_json({"ok": True})
+
+    def party_post(self, path, d):
+        u = self.need_user()
+        if not u:
+            return
+        now = time.time()
+        dev = str(d.get("dev", ""))[:40]
+        name = " ".join(str(d.get("name", "Browser")).split())[:30] or "Browser"
+        err, out = None, None
+        with plock:
+            p_reap(now)
+            p = next((x for x in parties.values() if u in x["members"]), None)
+            if path in ("/api/party/create", "/api/party/join", "/api/party/sync") and not dev:
+                err = ("Bad request", 400)
+            elif path == "/api/party/create":
+                if len(parties) >= 20:
+                    err = ("Too many parties right now. Try later.", 429)
+                else:
+                    if p:
+                        p_leave(p, u)
+                    code = "".join(secrets.choice(CODE_CHARS) for _ in range(6))
+                    p = parties[code] = {"code": code, "host": u, "members": {}, "player": f"{u}:{dev}",
+                                         "song": None, "playing": False, "pos": 0.0, "ts": now, "dur": None,
+                                         "queue": [], "history": [], "born": now}
+                    p_touch(p, u, dev, name, now)
+                    out = p_view(p, u, now)
+            elif path == "/api/party/join":
+                ip = self.ip()
+                q = parties.get(str(d.get("code", "")).strip().upper()[:6])
+                if too_many(("ip", ip)):
+                    err = ("Too many attempts. Try again in a few minutes.", 429)
+                elif not q:
+                    note_fail(("ip", ip))
+                    err = ("Party not found", 404)
+                elif u not in q["members"] and len(q["members"]) >= 30:
+                    err = ("This party is full", 409)
+                else:
+                    if p and p is not q:
+                        p_leave(p, u)
+                    p_touch(q, u, dev, name, now)
+                    out = p_view(q, u, now)
+            elif path in ("/api/party/leave", "/api/party/end"):
+                if p and path.endswith("end") and p["host"] == u:
+                    parties.pop(p["code"], None)
+                elif p:
+                    p_leave(p, u)
+                out = {"ok": True}
+            elif path == "/api/party/sync":
+                if not p:
+                    err = ("Not in a party", 404)
+                else:
+                    p_touch(p, u, dev, name, now)
+                    p_tick(p, now)
+                    a = d.get("do")
+                    msg = p_act(p, u, a, now) if isinstance(a, dict) else None
+                    sid, dur = d.get("sid"), d.get("dur")
+                    if (p["dur"] is None and sid == p["song"] and isinstance(dur, (int, float)) and 5 < dur < 7200
+                            and p_player(p, now) == f"{u}:{dev}"):
+                        p["dur"] = float(dur)
+                    p_tick(p, now)
+                    if msg:
+                        err = (msg, 403)
+                    else:
+                        out = p_view(p, u, now)
+            else:
+                return self.send_error(404)
+        if err:
+            return self.fail(*err)
+        self.send_json(out)
+
+    def do_PUT(self):
+        if self.path != "/api/library":
+            return self.send_error(404)
+        if not self.same_origin():
+            return self.fail("Blocked", 403)
+        name = self.need_user()
+        d = self.body()
+        if name and d is None:
+            return self.fail("Bad request")
+        if name:
+            with dblock:
+                db["users"][name].update(clean_library(d))
+                save_db()
+            self.send_json({"ok": True})
+
+    def do_GET(self):
+        path, _, query = self.path.partition("?")
+        if path == "/":
+            return self.reply(PAGE.read_bytes(), "text/html; charset=utf-8")
+        if path == "/app.js":
+            return self.reply(APPJS.read_bytes(), "text/javascript; charset=utf-8")
+        name = self.need_user()
+        if not name:
+            return
+        if path == "/api/me":
+            u = db["users"][name]
+            self.send_json({"user": name, "admin": bool(ADMIN) and name == ADMIN,
+                            "liked": u["liked"], "playlists": u["playlists"]})
+        elif path == "/api/requests":
+            mine = [r for r in db["requests"] if name == ADMIN or r["u"] == name]
+            self.send_json(sorted(mine, key=lambda r: -r["ts"]))
+        elif path == "/api/songs":
+            self.send_json(scan())
+        elif path.startswith("/song/") and path[6:] in songs:
+            file = songs[path[6:]]
+            if query == "q=low":
+                try:
+                    file = low_copy(path[6:], file)
+                except (OSError, subprocess.SubprocessError) as e:
+                    print("Conversion failed, sending original:", e)
+            self.stream(file)
+        else:
+            self.send_error(404)
+
+    def reply(self, body, ctype):
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def stream(self, file):
+        size = file.stat().st_size
+        start, end, status = 0, size - 1, 200
+        rng = self.headers.get("Range", "")
+        if rng.startswith("bytes="):
+            try:
+                a, b = rng[6:].split(",")[0].split("-")
+                if a:
+                    start, end = int(a), min(int(b), end) if b else end
+                else:
+                    start = max(size - int(b), 0)
+                status = 206
+            except ValueError:
+                pass
+        if start > end:
+            self.send_error(416)
+            return
+        self.send_response(status)
+        self.send_header("Content-Type", TYPES[file.suffix.lower()])
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(end - start + 1))
+        if status == 206:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.end_headers()
+        left = end - start + 1
+        try:
+            with file.open("rb") as f:
+                f.seek(start)
+                while left > 0:
+                    chunk = f.read(min(65536, left))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    slots = threading.BoundedSemaphore(64)  # cap simultaneous connections
+
+    def process_request(self, request, client_address):
+        if not self.slots.acquire(blocking=False):
+            return request.close()
+        super().process_request(request, client_address)
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.slots.release()
+
+if __name__ == "__main__":
+    if len(CODE) < 6:
+        sys.exit("Set SIDEWAVE_CODE (the invite code) to at least 6 characters.")
+    if not ROOT.is_dir():
+        sys.exit(f"Music folder not found: {ROOT}")
+    print("Admin:", ADMIN or "(none set, nobody can see all requests)")
+    print(f"{len(scan())} songs. Open http://{HOST}:{PORT} ")
+    Server((HOST, PORT), Handler).serve_forever()

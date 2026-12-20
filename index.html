@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sidewave music player</title>
+<style>
+:root{--bg:#f3effa;--card:#fff;--ink:#241638;--soft:#6d6082;--hot:#d93d5c;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#190f29;--card:#2a1c42;--ink:#f4eefe;--soft:#ab9dc4;--hot:#ff6b81;color-scheme:dark}}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px 'Bricolage Grotesque',system-ui,sans-serif;max-width:460px;margin:auto;padding:20px 18px 190px}
+h1{font-size:2.3rem;line-height:1}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px}
+.field{width:100%;padding:13px 16px;border:0;border-radius:30px;background:var(--card);color:var(--ink);font:inherit;margin-bottom:10px}
+button,select{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;min-width:44px}
+.pill,select{padding:8px 14px;border-radius:30px;background:var(--card);display:flex;align-items:center;justify-content:center}
+select{padding:8px;color:var(--ink)}
+.tabs{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}
+.tabs .on,.go{background:var(--ink);color:var(--bg)}
+.go{width:100%;margin-top:6px;font-weight:700}
+.link{color:var(--hot);width:100%;margin-top:6px}
+#msg{color:var(--hot);min-height:1.4em;margin:6px 0}
+.row{display:flex;align-items:center;gap:8px;padding:6px 0}
+.row .main{flex:1;display:flex;gap:12px;align-items:center;text-align:left;min-width:0}
+.art{width:54px;height:54px;border-radius:50%;flex:none;background:repeating-radial-gradient(circle,#0000 0 3px,#0004 3px 4px),var(--c)}
+small{display:block;color:var(--soft)}
+b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.main span:last-child{min-width:0}
+.heart{font-size:1.4rem;color:var(--hot)}
+.ico{font-size:1.4rem}
+footer{position:fixed;left:0;right:0;bottom:0;max-width:460px;margin:auto;background:var(--card);border-radius:26px 26px 0 0;padding:14px 18px calc(12px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 24px #0003}
+.now{display:flex;gap:12px;align-items:center}
+.now div:last-child{min-width:0}
+.playing .now .art{animation:spin 4s linear infinite;background-image:conic-gradient(#fff5,#0000 25%),none}
+@keyframes spin{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.now .art{animation:none!important}}
+#seek{width:100%;accent-color:var(--hot);margin:10px 0 2px}
+.ctl{display:flex;justify-content:space-between;align-items:center}
+#play{background:var(--hot);color:#fff;border-radius:30px;width:84px;font-weight:700}
+.ctl button{padding:0 4px}
+dialog{background:var(--card);color:var(--ink);border:0;border-radius:20px;padding:18px;width:min(92vw,400px);margin:auto}
+dialog::backdrop{background:#0008}
+dialog h2{font-size:1.2rem;margin-bottom:8px}
+dialog h3{font-size:1rem;margin:12px 0 6px}
+#pstat{margin-bottom:8px}
+</style>
+</head>
+<body>
+<section id="auth">
+<div class="top"><h1>Sidewave</h1></div>
+<form id="form">
+<input class="field" id="user" placeholder="Username" autocomplete="username" autocapitalize="none" required>
+<input class="field" id="pass" type="password" placeholder="Password (10+ characters)" autocomplete="current-password" required>
+<input class="field" id="code" placeholder="Invite code" autocomplete="off" hidden>
+<p id="msg" role="alert"></p>
+<button class="pill go" id="submit">Sign in</button>
+<button class="link" type="button" id="swap">New here? Create an account</button>
+</form>
+</section>
+
+<div id="app" hidden>
+<div class="top"><h1>Sidewave</h1><div style="display:flex;gap:8px"><button class="pill" id="party">Party</button><button class="pill" id="req">Request song</button><button class="pill" id="out">Sign out</button></div></div>
+<input class="field" type="search" id="q" placeholder="Search songs" aria-label="Search songs" style="margin:0">
+<nav class="tabs">
+<select id="quality" aria-label="Sound quality"><option value="auto">Auto quality</option><option value="high">High</option><option value="low">Low (saves data)</option></select>
+<button class="pill on" data-t="all">All songs</button>
+<button class="pill" data-t="liked">Liked</button>
+<button class="pill" data-t="lists">Playlists</button>
+</nav>
+<main id="list"></main>
+<footer>
+<small id="pstat" hidden></small><button class="pill go" id="unblock" hidden>Tap to start audio</button>
+<div class="now"><div class="art" id="art"></div><div><b id="title"></b><small id="artist"></small></div></div>
+<input type="range" id="seek" value="0" max="1000" aria-label="Seek">
+<div class="ctl"><small id="cur">0:00</small><button id="prev">Prev</button><button id="back10">−10s</button><button id="play">Play</button><button id="fwd10">+10s</button><button id="next">Next</button><small id="dur">0:00</small></div>
+</footer>
+</div>
+
+<dialog id="dlg"><h2 id="dtitle"></h2><div id="dlist"></div>
+<input class="field" id="newname" maxlength="40" placeholder="New playlist name">
+<button class="pill go" id="create">Create and add</button>
+<button class="link" id="close">Done</button></dialog>
+<dialog id="pdlg"><h2>Listening party</h2>
+<div id="pout">
+<button class="pill go" id="pstart">Start a party</button>
+<p style="margin:12px 0 6px">or join your friends:</p>
+<input class="field" id="pcode" placeholder="Party code" maxlength="6" autocapitalize="characters" autocomplete="off">
+<button class="pill go" id="pjoin">Join</button>
+</div>
+<div id="pin" hidden>
+<p>Code <b id="pcodeshow" style="font-size:2rem;letter-spacing:.2em"></b></p><small id="pwho"></small>
+<button class="pill" id="pshare" style="margin-top:8px">Copy invite link</button>
+<h3>Play on (only one phone plays)</h3><small>Anyone in the party can switch it. Other phones act as remotes.</small><div id="pdevs"></div>
+<div id="pspkrow" hidden><button class="pill" id="pspk">Choose speaker or headphones</button><select id="pspksel" hidden aria-label="Audio output"></select></div>
+<h3>Up next</h3><div id="pqueue"></div>
+<button class="pill go" id="pleave">Leave party</button>
+<button class="link" id="pend" hidden>End party for everyone</button>
+</div>
+<p id="pmsg" role="alert" style="color:var(--hot);min-height:1.4em;margin:6px 0"></p>
+<button class="link" id="pclose">Close</button></dialog>
+<dialog id="rdlg"><h2 id="rtitle">Request a song</h2>
+<input class="field" id="rtext" maxlength="120" placeholder="Song and artist">
+<button class="pill go" id="rsend">Send request</button>
+<p id="rmsg" role="alert" style="color:var(--hot);min-height:1.4em;margin:6px 0"></p>
+<div id="rlist" style="max-height:40vh;overflow:auto"></div>
+<button class="link" id="rclose">Close</button></dialog>
+<audio id="au"></audio>
+<script src="app.js"></script>
+</body>
+</html>

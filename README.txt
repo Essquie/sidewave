@@ -1,0 +1,32 @@
+Sidewave
+
+Setup (Termux): pkg update && pkg install python unzip ffmpeg ; termux-setup-storage
+Install: unzip -o ~/storage/downloads/sidewave.zip -d ~
+Run:     bash ~/sidewave/start.sh 127.0.0.1
+Then publish with cloudflared (cloudflared tunnel --url http://localhost:8000) or Tailscale Funnel.
+
+Admin: the username you type at start-up. Create that account FIRST (before sharing the invite code);
+it sees every song request under the Requests button, and can mark them added or delete them.
+
+Accounts: people create their own account with the invite code you chose at start-up.
+Share the code only with people you want to allow.
+Accounts and playlists are stored in ~/sidewave/data/users.json. Back it up before updating;
+unzipping over the folder keeps it. Passwords are stored hashed, never as plain text.
+Share only music you have the right to share.
+
+Security checklist (host phone)
+- Use a long, unique invite code and 10+ character passwords (the admin account matters most).
+- Keep Android, Termux (from F-Droid) and packages updated: pkg update && pkg upgrade
+- Use a screen lock. Do not root the phone. Do not run other servers in Termux.
+- Publish through Cloudflare Tunnel or Tailscale only. Never forward a router port.
+- Back up ~/sidewave/data/users.json. Failed logins and wrong invite codes print in the Termux window.
+- Too many failed logins from one address lock that address out for 10 minutes.
+
+Listening parties
+- Party button: start a party (you are the host) or join with a 6-character code or invite link.
+- Exactly ONE phone in the party plays the sound. Anyone can pick which phone it is; all other phones are remotes.
+- Anyone in the party can play, pause, seek anywhere, skip 10s forward/back, go to the next or previous song,
+  and add songs to the shared queue. Only the host can end the party.
+- Parties live in memory and end when the server restarts.
+- A phone chosen remotely may need one tap on "Tap to start audio" (browser rule).
+- "Choose speaker or headphones" works only in browsers that support it (mostly Chrome).
