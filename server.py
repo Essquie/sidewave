@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Groovy: stream a music folder. Usage: SIDEWAVE_CODE=... python server.py [folder]"""
-import hashlib, hmac, json, os, re, secrets, subprocess, sys, threading, time
+import hashlib, hmac, json, os, random, re, secrets, subprocess, sys, threading, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from http.cookies import SimpleCookie
 from pathlib import Path
@@ -82,13 +82,34 @@ def low_copy(key, source):
             tmp.replace(out)
     return out
 
+def split_artists(v):
+    seen, out = set(), []
+    for x in re.split(r"\s*,\s*", str(v)):
+        x = x.strip()[:60]
+        if x and x.lower() not in seen:
+            seen.add(x.lower())
+            out.append(x)
+    return out[:8]
+
 def meta(p):
-    """Title and artist from 'Artist - Title.mp3', else the folder name."""
+    """Title and artists from 'Artist, Artist - Title.mp3', else the folder name."""
     if " - " in p.stem:
         a, t = (x.strip() for x in p.stem.split(" - ", 1))
-        if a and t:
-            return {"t": t, "a": a}
-    return {"t": p.stem, "a": p.parent.name if p.parent != ROOT else "Unknown artist"}
+        if split_artists(a) and t:
+            return {"t": t, "as": split_artists(a), "al": ""}
+    return {"t": p.stem, "as": [p.parent.name if p.parent != ROOT else "Unknown artist"], "al": ""}
+
+def song_item(k, p):
+    m, o = meta(p), db["meta"].get(k, {})
+    if o.get("t"):
+        m["t"] = o["t"]
+    if o.get("as"):
+        m["as"] = o["as"]
+    elif o.get("a"):  # older edits stored one artist string
+        m["as"] = split_artists(o["a"]) or m["as"]
+    if "al" in o:
+        m["al"] = o["al"]
+    return {"id": k, "t": m["t"], "as": m["as"], "a": ", ".join(m["as"]), "al": m["al"]}
 
 def scan():
     found = {}
@@ -98,11 +119,13 @@ def scan():
             found[key] = p
     songs.clear()
     songs.update(found)
-    out = [{"id": k, **meta(p), **db["meta"].get(k, {})} for k, p in found.items()]
-    return sorted(out, key=lambda s: (s["a"].lower(), s["t"].lower()))  # library is always sorted by artist
+    out = [song_item(k, p) for k, p in found.items()]
+    return sorted(out, key=lambda s: (s["as"][0].lower(), s["al"].lower(), s["t"].lower()))
 
 # ---- listening parties (kept in memory; they end when the server stops) ----
 parties = {}
+sessions = {}  # per-user 'Play on' session, same shape as a party
+udevs = {}     # per-user devices that are online
 plock = threading.Lock()
 CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
@@ -113,18 +136,36 @@ def p_push(p):
     if p["song"]:
         p["history"] = (p["history"] + [p["song"]])[-50:]
 
+def p_pick_shuffle(p):
+    """Random song that has not played yet in this round; a new round starts when all have."""
+    pool = p["pool"] or list(songs)
+    p["bag"] = [i for i in p["bag"] if i in pool]
+    if not p["bag"]:
+        p["bag"] = [i for i in pool if i != p["song"] or len(pool) == 1]
+        random.shuffle(p["bag"])
+    return p["bag"].pop() if p["bag"] else None
+
 def p_advance(p, at):
-    if p["queue"]:
+    nxt = p["queue"].pop(0) if p["queue"] else (p_pick_shuffle(p) if p["shuffle"] else None)
+    if nxt:
         p_push(p)
-        p.update(song=p["queue"].pop(0), pos=0.0, ts=at, playing=True, dur=None)
+        p.update(song=nxt, pos=0.0, ts=at, playing=True, dur=None)
     else:
         p.update(pos=0.0, ts=at, playing=False)
 
 def p_next(p, now):
-    if p["queue"]:
-        p_advance(p, now)
-    else:
-        p.update(pos=0.0, ts=now, playing=False)
+    p_advance(p, now)
+
+def p_pool(p, lst):
+    if isinstance(lst, list):
+        pool = [i for i in lst if isinstance(i, str) and i in songs][:2000]
+        if pool != p["pool"]:
+            p["pool"], p["bag"] = pool, []
+
+def p_new(code, host, members, player, now):
+    return {"code": code, "host": host, "members": members, "player": player, "song": None, "playing": False,
+            "pos": 0.0, "ts": now, "dur": None, "queue": [], "history": [], "born": now,
+            "shuffle": False, "pool": [], "bag": []}
 
 def p_tick(p, now):
     # fallback only: the playing phone normally reports "ended" first (see p_act)
@@ -146,13 +187,15 @@ def p_reap(now):
         if p["code"] in parties and now - p["born"] > 43200:
             parties.pop(p["code"], None)
 
-def p_touch(p, u, dev, name, now):
-    m = p["members"].setdefault(u, {"dev": {}})
+def p_touch_m(m, dev, name, now):
     for i in [i for i, v in m["dev"].items() if now - v["seen"] > 300]:
         del m["dev"][i]
     if dev not in m["dev"] and len(m["dev"]) >= 5:
         del m["dev"][min(m["dev"], key=lambda i: m["dev"][i]["seen"])]
     m["dev"][dev] = {"name": name, "seen": now}
+
+def p_touch(p, u, dev, name, now):
+    p_touch_m(p["members"].setdefault(u, {"dev": {}}), dev, name, now)
 
 def p_devices(p, now):
     """Every phone currently in the party, keyed 'user:device'."""
@@ -170,6 +213,8 @@ def p_player(p, now):
 def p_start(p, sid, now, push=True):
     if push:
         p_push(p)
+    if sid in p["bag"]:
+        p["bag"].remove(sid)
     p.update(song=sid, pos=0.0, ts=now, playing=True, dur=None)
 
 def p_act(p, u, a, now, key=""):
@@ -187,6 +232,10 @@ def p_act(p, u, a, now, key=""):
         if len(p["queue"]) >= 50:
             return "The queue is full"
         p["queue"].append(sid)
+        return None
+    if k == "shuffle":
+        p["shuffle"] = bool(a.get("on"))
+        p_pool(p, a.get("list"))
         return None
     if k == "device":
         if str(a.get("dev")) in p_devices(p, now):
@@ -213,6 +262,7 @@ def p_act(p, u, a, now, key=""):
     elif k == "set":
         if a.get("id") not in songs:
             return "Unknown song"
+        p_pool(p, a.get("list"))
         p_start(p, a["id"], now)
     elif k == "next" and p["song"]:
         p_next(p, now)
@@ -231,7 +281,7 @@ def p_view(p, u, now):
     devs = p_devices(p, now)
     return {"now": now, "code": p["code"], "host": p["host"], "song": p["song"], "playing": p["playing"],
             "pos": p["pos"], "ts": p["ts"], "dur": p["dur"], "queue": p["queue"], "members": list(p["members"]),
-            "player": p_player(p, now),
+            "player": p_player(p, now), "shuffle": p["shuffle"], "solo": bool(p.get("solo")),
             "devices": [{"id": k, "user": uu, "name": v["name"]} for k, (uu, v) in devs.items()]}
 
 class Handler(BaseHTTPRequestHandler):
@@ -263,7 +313,8 @@ class Handler(BaseHTTPRequestHandler):
         token = SimpleCookie(self.headers.get("Cookie", "")).get("sw")
         if token:
             sess = db["sessions"].get(hashlib.sha256(token.value.encode()).hexdigest())
-            if sess and sess["exp"] > time.time() and sess["u"] in db["users"]:
+            acct = db["users"].get(sess["u"]) if sess else None
+            if sess and sess["exp"] > time.time() and acct and not acct.get("disabled"):
                 return sess["u"]
         return None
 
@@ -325,6 +376,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": True}, cookie=("", 0))
         if path == "/api/songs/edit":
             return self.song_edit(d)
+        if path.startswith("/api/session/"):
+            return self.session_post(path, d)
+        if path == "/api/profile":
+            return self.profile_post(d)
+        if path == "/api/password":
+            return self.password_post(d)
+        if path == "/api/admin/user":
+            return self.admin_user_post(d)
         if path.startswith("/api/party/"):
             return self.party_post(path, d)
         if path.startswith("/api/requests"):
@@ -349,7 +408,8 @@ class Handler(BaseHTTPRequestHandler):
                 if name in db["users"]:
                     return self.fail("That username is taken", 409)
                 salt = secrets.token_bytes(16)
-                db["users"][name] = {"salt": salt.hex(), "hash": hash_pw(pw, salt), "liked": [], "playlists": {}}
+                db["users"][name] = {"salt": salt.hex(), "hash": hash_pw(pw, salt), "liked": [], "playlists": {},
+                                     "fn": "", "ln": "", "created": int(time.time()), "seen": int(time.time())}
                 save_db()
             return self.start_session(name)
         if path == "/api/login":
@@ -360,6 +420,9 @@ class Handler(BaseHTTPRequestHandler):
             salt = bytes.fromhex(u["salt"]) if u else bytes(16)
             ok = hmac.compare_digest(hash_pw(pw, salt), u["hash"] if u else "0" * 64)
             if u and ok:
+                if u.get("disabled"):
+                    return self.fail("This account is suspended", 403)
+                u["seen"] = int(time.time())
                 return self.start_session(name)
             note_fail(("ip", ip))
             note_fail(("user", name[:40]))
@@ -414,12 +477,177 @@ class Handler(BaseHTTPRequestHandler):
         if sid not in songs:
             return self.fail("Unknown song", 404)
         clean = lambda v: " ".join(str(v or "").split())[:80]
-        t, a = clean(d.get("title")), clean(d.get("artist"))
+        arts = d.get("artists", d.get("artist", ""))
+        arts = split_artists(", ".join(map(str, arts)) if isinstance(arts, list) else arts)
+        t, al = clean(d.get("title")), clean(d.get("album"))
         with dblock:
-            if d.get("reset") or not (t or a):
+            if d.get("reset") or not (t or arts or al):
                 db["meta"].pop(sid, None)
             else:
-                db["meta"][sid] = {k: v for k, v in (("t", t), ("a", a)) if v}
+                e = {"al": al}
+                if t:
+                    e["t"] = t
+                if arts:
+                    e["as"] = arts
+                db["meta"][sid] = e
+            save_db()
+        self.send_json({"ok": True})
+
+    def session_post(self, path, d):
+        """The account's own 'Play on a device' session (like Spotify Connect)."""
+        u = self.need_user()
+        if not u:
+            return
+        now = time.time()
+        dev = str(d.get("dev", ""))[:40]
+        name = " ".join(str(d.get("name", "Browser")).split())[:30] or "Browser"
+        if not dev:
+            return self.fail("Bad request")
+        err, out = None, None
+        with plock:
+            m = udevs.setdefault(u, {"dev": {}})
+            p_touch_m(m, dev, name, now)
+            p = sessions.get(u)
+            if p and not any(now - v["seen"] < 60 for v in m["dev"].values()):
+                sessions.pop(u, None)
+                p = None
+            mine = [{"id": f"{u}:{i}", "user": u, "name": v["name"]} for i, v in m["dev"].items() if now - v["seen"] < 12]
+            if path == "/api/session/sync":
+                msg = None
+                if p:
+                    p_tick(p, now)
+                    a = d.get("do")
+                    msg = p_act(p, u, a, now, f"{u}:{dev}") if isinstance(a, dict) else None
+                    sid, dur = d.get("sid"), d.get("dur")
+                    if (p["dur"] is None and sid == p["song"] and isinstance(dur, (int, float)) and 5 < dur < 7200
+                            and p_player(p, now) == f"{u}:{dev}"):
+                        p["dur"] = float(dur)
+                    p_tick(p, now)
+                if msg:
+                    err = (msg, 403)
+                else:
+                    out = {"now": now, "devices": mine, "session": p_view(p, u, now) if p else None}
+            elif path == "/api/session/transfer":
+                target, song = str(d.get("target", "")), d.get("song")
+                try:
+                    pos = max(0.0, float(d.get("pos") or 0))
+                except (TypeError, ValueError):
+                    pos = 0.0
+                if target not in {x["id"] for x in mine}:
+                    err = ("That device is not online", 404)
+                elif song not in songs:
+                    err = ("Pick a song first", 400)
+                else:
+                    p = sessions[u] = p_new("", u, {u: m}, target, now)
+                    p.update(song=song, pos=pos, ts=now, playing=bool(d.get("playing")), solo=True)
+                    out = {"now": now, "devices": mine, "session": p_view(p, u, now)}
+            elif path == "/api/session/end":
+                sessions.pop(u, None)
+                out = {"ok": True}
+            else:
+                return self.send_error(404)
+        if err:
+            return self.fail(*err)
+        self.send_json(out)
+
+    def profile_post(self, d):
+        name = self.need_user()
+        if not name:
+            return
+        clean = lambda v: " ".join(str(v or "").split())[:30]
+        fn, ln = clean(d.get("first")), clean(d.get("last"))
+        new = str(d.get("username") or name).strip().lower()
+        err = None
+        with plock, dblock:
+            if new != name:
+                if name == ADMIN:
+                    err = "The admin username is set when the server starts"
+                elif not re.fullmatch(r"[a-z0-9_]{3,20}", new):
+                    err = "Username: 3-20 letters, numbers or _"
+                elif new in db["users"]:
+                    err = "That username is taken"
+                elif any(name in x["members"] for x in parties.values()):
+                    err = "Leave your party before changing your username"
+            if not err:
+                u = db["users"][name]
+                u["fn"], u["ln"] = fn, ln
+                if new != name:
+                    db["users"][new] = db["users"].pop(name)
+                    for sess in db["sessions"].values():
+                        if sess["u"] == name:
+                            sess["u"] = new
+                    for r in db["requests"]:
+                        if r["u"] == name:
+                            r["u"] = new
+                    sessions.pop(name, None)
+                    udevs.pop(name, None)
+                save_db()
+        if err:
+            return self.fail(err)
+        self.send_json({"ok": True, "username": new})
+
+    def password_post(self, d):
+        name = self.need_user()
+        if not name:
+            return
+        ip = self.ip()
+        if too_many(("ip", ip)) or too_many(("user", name)):
+            return self.fail("Too many attempts. Try again in a few minutes.", 429)
+        u = db["users"][name]
+        cur, new = str(d.get("current", "")), str(d.get("new", ""))
+        if not hmac.compare_digest(hash_pw(cur, bytes.fromhex(u["salt"])), u["hash"]):
+            note_fail(("ip", ip))
+            note_fail(("user", name))
+            return self.fail("Your current password is wrong", 403)
+        if not 10 <= len(new) <= 200 or name in new.lower():
+            return self.fail("New password: 10+ characters, not containing your username")
+        token = SimpleCookie(self.headers.get("Cookie", "")).get("sw")
+        keep = hashlib.sha256(token.value.encode()).hexdigest() if token else ""
+        with dblock:
+            salt = secrets.token_bytes(16)
+            u["salt"], u["hash"] = salt.hex(), hash_pw(new, salt)
+            db["sessions"] = {k: v for k, v in db["sessions"].items() if v["u"] != name or k == keep}  # sign out other devices
+            save_db()
+        self.send_json({"ok": True})
+
+    def admin_user_post(self, d):
+        name = self.need_user()
+        if not name:
+            return
+        if not ADMIN or name != ADMIN:
+            return self.fail("Admins only", 403)
+        target, action = str(d.get("user", "")).strip().lower(), d.get("action")
+        if target not in db["users"]:
+            return self.fail("No such user", 404)
+        if target == name:
+            return self.fail("Use your profile page for your own account")
+        if action == "reset":
+            pw = str(d.get("password", ""))
+            if not 10 <= len(pw) <= 200 or target in pw.lower():
+                return self.fail("Password: 10+ characters, not containing the username")
+        elif action not in ("disable", "enable", "delete"):
+            return self.fail("Unknown action")
+        if action in ("disable", "delete"):  # kick them out of any live party or session
+            with plock:
+                for p in list(parties.values()):
+                    if target in p["members"]:
+                        p_leave(p, target)
+                sessions.pop(target, None)
+                udevs.pop(target, None)
+        with dblock:
+            u = db["users"][target]
+            if action == "reset":
+                salt = secrets.token_bytes(16)
+                u["salt"], u["hash"] = salt.hex(), hash_pw(pw, salt)
+            elif action == "enable":
+                u.pop("disabled", None)
+            elif action == "disable":
+                u["disabled"] = True
+            elif action == "delete":
+                del db["users"][target]
+                db["requests"] = [r for r in db["requests"] if r["u"] != target]
+            if action != "enable":
+                db["sessions"] = {k: v for k, v in db["sessions"].items() if v["u"] != target}
             save_db()
         self.send_json({"ok": True})
 
@@ -443,9 +671,7 @@ class Handler(BaseHTTPRequestHandler):
                     if p:
                         p_leave(p, u)
                     code = "".join(secrets.choice(CODE_CHARS) for _ in range(6))
-                    p = parties[code] = {"code": code, "host": u, "members": {}, "player": f"{u}:{dev}",
-                                         "song": None, "playing": False, "pos": 0.0, "ts": now, "dur": None,
-                                         "queue": [], "history": [], "born": now}
+                    p = parties[code] = p_new(code, u, {}, f"{u}:{dev}", now)
                     p_touch(p, u, dev, name, now)
                     out = p_view(p, u, now)
             elif path == "/api/party/join":
@@ -519,7 +745,15 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/me":
             u = db["users"][name]
             self.send_json({"user": name, "admin": bool(ADMIN) and name == ADMIN,
-                            "liked": u["liked"], "playlists": u["playlists"], "recent": u.get("recent", [])})
+                            "liked": u["liked"], "playlists": u["playlists"], "recent": u.get("recent", []),
+                            "fn": u.get("fn", ""), "ln": u.get("ln", "")})
+        elif path == "/api/admin/users":
+            if not ADMIN or name != ADMIN:
+                return self.fail("Admins only", 403)
+            self.send_json(sorted(({"u": k, "fn": v.get("fn", ""), "ln": v.get("ln", ""), "created": v.get("created", 0),
+                                    "seen": v.get("seen", 0), "disabled": bool(v.get("disabled")),
+                                    "playlists": len(v.get("playlists", {}))} for k, v in db["users"].items()),
+                                  key=lambda x: x["u"]))
         elif path == "/api/requests":
             mine = [r for r in db["requests"] if name == ADMIN or r["u"] == name]
             self.send_json(sorted(mine, key=lambda r: -r["ts"]))

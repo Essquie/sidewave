@@ -46,3 +46,12 @@ Admin tools
 Party playback
 - The playing phone tells the server when a song ends, so songs switch together without repeating the opening seconds.
 - Small timing drift is corrected by nudging the speed; only large drift makes the player jump.
+
+New in this version
+- Home page: greeting, Continue listening card, personal playlists, artists, recently played. The Groovy logo is a Home button.
+- Library tabs: Songs, Artists, Albums, Recent, Liked, Playlists. Songs can have several artists and an album (admin: pencil button).
+- Shuffle: random order, no repeats until every song in the list has played, then a new round.
+- Play on (device icon in the player): choose which of YOUR devices plays; the others become remotes (like Spotify Connect).
+- Top bar: theme, quality (Auto / HD / Low), request a song, profile. Bottom bar: Home, Library, Playlists, Party.
+- Profile page: first/last name, username, password. Admin also gets "Manage users" (reset password, suspend, delete).
+- Desktop: sidebar + content + player panel on wide screens.

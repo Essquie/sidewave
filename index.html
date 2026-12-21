@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fdf7ff" id="tc">
 <title>Groovy</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 190'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23b79cff'/%3E%3Cstop offset='1' stop-color='%2352e8e0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='none' stroke='url(%23g)' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 100 A88 88 0 0 1 108 8'/%3E%3Cpath d='M104 183 A88 88 0 0 0 190 94'/%3E%3Cpath d='M40 110 C50 110 50 80 60 80 C70 80 66 140 78 140 C90 140 84 50 98 50 C112 50 106 150 120 150 C134 150 128 72 142 72 C152 72 150 108 164 108'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 190'%3E%3Cstyle%3Eg%7Bstroke:%23000%7D%40media (prefers-color-scheme:dark)%7Bg%7Bstroke:%23fff%7D%7D%3C/style%3E%3Cg fill='none' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 100 A88 88 0 0 1 108 8'/%3E%3Cpath d='M104 183 A88 88 0 0 0 190 94'/%3E%3Cpath d='M40 110 C50 110 50 80 60 80 C70 80 66 140 78 140 C90 140 84 50 98 50 C112 50 106 150 120 150 C134 150 128 72 142 72 C152 72 150 108 164 108'/%3E%3C/g%3E%3C/svg%3E">
 <style>
-:root{--bg:#fdf7ff;--s1:#f6eefb;--s2:#ece2f6;--ink:#1d1428;--soft:#6a5a7c;--line:#dccfe9;--acc:#b4235e;--g:linear-gradient(135deg,#e0457b,#9a3fe0);--onp:#fff;--sec:#e6d3fa;--onsec:#2d1646;--tonal:#e6d3fa;--ontonal:#2d1646;--hero:#e3d0fb;--onhero:#26103d;--herobtn:#5b1fa8;--navh:88px;color-scheme:light}
-:root[data-theme="dark"]{--bg:#000;--s1:#0f0f11;--s2:#1a1a1d;--ink:#f4f4f5;--soft:#9a9aa3;--line:#2a2a2f;--acc:#c9e85a;--g:linear-gradient(135deg,#d7f46c,#b9de48);--onp:#0f1405;--sec:#c9e85a;--onsec:#10140a;--tonal:#26262b;--ontonal:#f4f4f5;--hero:#cba3f5;--onhero:#1b0d2e;--herobtn:#3a1368;color-scheme:dark}
-@media (prefers-color-scheme:dark){:root:not([data-theme]){--bg:#000;--s1:#0f0f11;--s2:#1a1a1d;--ink:#f4f4f5;--soft:#9a9aa3;--line:#2a2a2f;--acc:#c9e85a;--g:linear-gradient(135deg,#d7f46c,#b9de48);--onp:#0f1405;--sec:#c9e85a;--onsec:#10140a;--tonal:#26262b;--ontonal:#f4f4f5;--hero:#cba3f5;--onhero:#1b0d2e;--herobtn:#3a1368;color-scheme:dark}}
+:root{--bg:#fdf7ff;--s1:#f6eefb;--s2:#ece2f6;--ink:#1d1428;--soft:#6a5a7c;--line:#dccfe9;--acc:#b4235e;--g:linear-gradient(135deg,#e0457b,#9a3fe0);--onp:#fff;--sec:#e6d3fa;--onsec:#2d1646;--tonal:#e6d3fa;--ontonal:#2d1646;--hero:#e3d0fb;--onhero:#26103d;--herobtn:#5b1fa8;--logo:#000;--navh:88px;color-scheme:light}
+:root[data-theme="dark"]{--bg:#000;--s1:#0f0f11;--s2:#1a1a1d;--ink:#f4f4f5;--soft:#9a9aa3;--line:#2a2a2f;--acc:#c9e85a;--g:linear-gradient(135deg,#d7f46c,#b9de48);--onp:#0f1405;--sec:#c9e85a;--onsec:#10140a;--tonal:#26262b;--ontonal:#f4f4f5;--hero:#cba3f5;--onhero:#1b0d2e;--herobtn:#3a1368;--logo:#fff;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){--bg:#000;--s1:#0f0f11;--s2:#1a1a1d;--ink:#f4f4f5;--soft:#9a9aa3;--line:#2a2a2f;--acc:#c9e85a;--g:linear-gradient(135deg,#d7f46c,#b9de48);--onp:#0f1405;--sec:#c9e85a;--onsec:#10140a;--tonal:#26262b;--ontonal:#f4f4f5;--hero:#cba3f5;--onhero:#1b0d2e;--herobtn:#3a1368;--logo:#fff;color-scheme:dark}}
 :root{--card:var(--s2);--hot:var(--acc)}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
@@ -20,45 +20,56 @@ html.np-open,html.np-open body{overscroll-behavior:none;overflow:hidden}
 button,select{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;min-width:44px}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 svg{width:24px;height:24px;fill:currentColor;display:block}
-svg.logo{width:36px;height:34px;fill:none;flex:none}
+svg.logo{width:36px;height:34px;fill:none;color:var(--logo);flex:none}
 small{display:block;color:var(--soft)}
 b{display:block;font-weight:500}
+h1.pg{font-size:1.8rem;margin:8px 0 14px}
 .field{width:100%;padding:14px 20px;border:0;border-radius:28px;background:var(--s2);color:var(--ink);font:inherit;margin-bottom:10px}
 .pill{padding:8px 18px;border-radius:20px;background:var(--tonal);color:var(--ontonal);display:inline-flex;align-items:center;justify-content:center;font-weight:500}
 .go{background:var(--g);color:var(--onp);width:100%;margin-top:6px;font-weight:700;border-radius:28px;min-height:48px}
 .link{color:var(--acc);width:100%;margin-top:6px;font-weight:500}
-.ib{display:grid;place-items:center;border-radius:50%;font-size:1.3rem}
+.danger{color:#ff6b6b}
+.ib{display:grid;place-items:center;border-radius:50%;font-size:1.3rem;position:relative}
 .ib:hover{background:var(--s2)}
 .ib.t{font-size:.85rem;font-weight:600;color:var(--soft)}
+.ib.on{color:var(--acc)}
 .bar .ib{background:var(--s2)}
+.bar .ib[data-n]:not([data-n=""])::after{content:attr(data-n);position:absolute;top:-2px;right:-2px;min-width:18px;height:18px;border-radius:9px;background:var(--acc);color:var(--onp);font-size:.7rem;font-weight:700;display:grid;place-items:center;padding:0 4px}
+#qbtn{font-size:.72rem;font-weight:700}
 .av{background:var(--tonal)!important;color:var(--ontonal);font-weight:700}
-#msg{color:var(--acc);min-height:1.4em;margin:6px 0}
+.msg{color:var(--acc);min-height:1.4em;margin:6px 0}
 #auth{min-height:100dvh;display:grid;place-items:center;padding:20px}
 .card{width:min(100%,400px);background:var(--s1);border-radius:32px;padding:28px}
 .card .brand{margin-bottom:20px;font-size:2.2rem}
 .card svg.logo{width:52px;height:49px}
-.bar{display:flex;justify-content:space-between;align-items:center;padding:12px 16px 4px}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:12px 16px 4px;gap:8px}
 .bar-r{display:flex;gap:8px}
-.brand{display:flex;align-items:center;gap:10px;font-size:1.5rem;font-weight:700;width:fit-content}
+.brand{display:flex;align-items:center;gap:10px;font-size:1.5rem;font-weight:700;width:fit-content;min-height:44px}
 .hi{font-size:2.2rem;font-weight:700;line-height:1.1;margin:8px 0 16px}
 .shell{padding:8px 16px calc(var(--navh) + 110px + env(safe-area-inset-bottom));max-width:1200px;margin:0 auto}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:4px 0 14px}
 .chip{min-height:40px;padding:0 18px;border-radius:999px;border:0;background:var(--s2);color:var(--soft);white-space:nowrap;flex:none}
 .chip.on{background:var(--sec);color:var(--onsec);font-weight:600}
-select.chip{color:var(--ink)}
-select.chip option{background:var(--s1);color:var(--ink)}
-.hero{display:flex;align-items:center;gap:16px;background:var(--hero);color:var(--onhero);border-radius:32px;padding:20px;margin:4px 0 18px}
+.hero{display:flex;align-items:center;gap:16px;background:var(--hero);color:var(--onhero);border-radius:32px;padding:20px;margin:4px 0 8px}
 .hero .tx{flex:1;min-width:0}
 .hero small{color:inherit;opacity:.75}
 #herotitle{font-size:1.4rem;font-weight:700}
 .hero-btn{width:56px;height:56px;border-radius:50%;background:var(--herobtn);color:#fff;display:grid;place-items:center;margin-top:12px;box-shadow:0 6px 14px #0004}
 .hero .cover{width:104px;height:104px;border-radius:24px}
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin:22px 0 10px}
+.sec h2{font-size:1.2rem}
+.sec button{color:var(--soft);min-height:32px;padding:0 4px}
+.hrow{display:flex;gap:14px;overflow-x:auto;scrollbar-width:none;padding-bottom:6px}
+.hcard{flex:none;width:132px;text-align:left;display:block;min-width:0;min-height:0}
+.hcard .art{width:132px;height:132px;border-radius:24px;margin-bottom:8px;display:grid;place-items:center;color:#fff;font-size:2.2rem;font-weight:700}
+.hcard.round{text-align:center}
+.hcard.round .art{border-radius:50%}
+.hcard .art::after{content:attr(data-i)}
 .nav{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:30;display:flex;justify-content:space-around;background:color-mix(in srgb,var(--s2) 85%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);padding:8px;border-radius:40px;box-shadow:0 6px 24px #0005}
 .nav button{position:relative;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;padding:0;color:var(--soft)}
-.nav i{display:grid;place-items:center}
 .nav .on{background:var(--sec);color:var(--onsec)}
+.navbrand{display:none!important}
 .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.nav button[data-n]:not([data-n=""])::after{content:attr(data-n);position:absolute;top:2px;right:2px;min-width:18px;height:18px;border-radius:9px;background:var(--acc);color:var(--onp);font-size:.7rem;font-weight:700;display:grid;place-items:center;padding:0 4px}
 .songs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:4px 16px}
 .grp{grid-column:1/-1;font-weight:700;color:var(--acc);padding:16px 8px 4px;font-size:.9rem;letter-spacing:.04em}
 .row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:20px;width:100%}
@@ -74,9 +85,18 @@ select.chip option{background:var(--s1);color:var(--ink)}
 .acard{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px;border-radius:24px;text-align:center;min-width:0}
 .acard:hover{background:var(--s1)}
 .acard .art{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:2rem;font-weight:700}
+.acard.sq .art{border-radius:22px}
 .acard .art::after{content:attr(data-i)}
 .acard>*{max-width:100%}
-.empty{padding:32px 8px;color:var(--soft);text-align:center}
+.empty{padding:28px 8px;color:var(--soft);text-align:center}
+.card2{background:var(--s1);border-radius:28px;padding:20px;margin-bottom:16px;max-width:560px}
+.card2 h2{font-size:1.1rem;margin-bottom:12px}
+.who{display:flex;align-items:center;gap:16px}
+.bigav{width:72px;height:72px;border-radius:50%;background:var(--tonal);color:var(--ontonal);display:grid;place-items:center;font-size:1.8rem;font-weight:700;flex:none}
+.ucard{background:var(--s1);border-radius:24px;padding:16px;margin-bottom:12px;max-width:640px}
+.ucard .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.ucard .acts .pill{min-height:40px}
+.tag{display:inline-block;background:var(--acc);color:var(--onp);border-radius:8px;padding:0 8px;font-size:.75rem;font-weight:700;margin-left:8px}
 .mq{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .mq>span{display:inline-block}
 .mq.run{text-overflow:clip}
@@ -88,7 +108,7 @@ select.chip option{background:var(--s1);color:var(--ink)}
 .np-text{min-width:0;flex:1;display:block}
 #title{font-weight:500}
 .np-mid{display:flex;flex-direction:column;align-items:center;gap:6px}
-.np-ctl{display:flex;align-items:center;gap:2px}
+.np-ctl{display:flex;align-items:center;justify-content:center;gap:2px;flex-wrap:wrap}
 .fab{width:56px;height:56px;border-radius:50%;background:var(--g);color:var(--onp);display:grid;place-items:center}
 .fab svg{width:30px;height:30px}
 .np-seek{display:flex;align-items:center;gap:8px;width:100%}
@@ -98,32 +118,46 @@ input[type=range]{accent-color:var(--acc);width:100%}
 #prog i{display:block;height:100%;width:0;background:var(--g)}
 #pstat{position:absolute;bottom:100%;left:0;margin-bottom:6px;background:var(--s2);padding:6px 12px;border-radius:14px;font-size:.8rem}
 #unblock{position:absolute;bottom:100%;right:0;width:auto;margin:0 0 6px;padding:0 16px;min-height:40px}
-#npx{display:none}
+#npx,#upnext{display:none}
+#upnext h3{font-size:.95rem;margin:4px 0 6px;color:var(--soft)}
+#upnext .row{padding:4px}
+#upnext .art{width:44px;height:44px;border-radius:12px}
 @media (max-width:699px){
- #np:not(.ex) .np-seek,#np:not(.ex) #prev,#np:not(.ex) #back10,#np:not(.ex) #fwd10{display:none}
+ #np:not(.ex) .np-seek,#np:not(.ex) #prev,#np:not(.ex) #back10,#np:not(.ex) #fwd10,#np:not(.ex) #shuf,#np:not(.ex) #devbtn{display:none}
  #np:not(.ex) .fab{width:48px;height:48px}
  #np.ex{inset:0;border-radius:0;flex-direction:column;justify-content:center;gap:22px;padding:24px;z-index:50;box-shadow:none;background:linear-gradient(180deg,color-mix(in srgb,var(--c,#9a3fe0) 40%,var(--bg)),var(--bg) 72%)}
  #np.ex #prog{display:none}
  #np.ex .np-main{flex:0 0 auto;flex-direction:column;width:100%;text-align:center}
- #np.ex .cover{width:min(78vw,42vh);height:min(78vw,42vh);border-radius:32px}
+ #np.ex .cover{width:min(78vw,40vh);height:min(78vw,40vh);border-radius:32px}
  #np.ex #title{font-size:1.6rem;font-weight:700}
  #np.ex .np-mid{width:100%;gap:14px}
- #np.ex .np-ctl{gap:8px}
+ #np.ex .np-ctl{gap:6px}
  #np.ex .fab{width:72px;height:72px}
  #np.ex #npx{display:grid;position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px}
  #np.ex #pstat,#np.ex #unblock{position:static;margin:0}
 }
 @media (min-width:700px){
- .nav{top:0;left:0;right:auto;bottom:0;width:96px;border-radius:0;flex-direction:column;justify-content:flex-start;align-items:center;gap:12px;padding:110px 0 0;background:var(--s1);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
- .nav button{width:76px;height:auto;border-radius:20px;padding:12px 0;gap:4px}
- .nav .lbl{position:static;width:auto;height:auto;clip:auto;font-size:.75rem;font-weight:500}
- .nav i{margin-bottom:2px}
- .bar,.shell{padding-left:116px}
- .bar{padding-right:20px}
- .shell{padding-right:20px;padding-bottom:140px}
- #np{left:108px;right:12px;bottom:12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,1.6fr) minmax(0,1fr);padding:12px 20px}
+ .nav{top:0;left:0;right:auto;bottom:0;width:208px;border-radius:0;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:6px;padding:20px 14px;background:var(--s1);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+ .navbrand{display:flex!important;margin:0 6px 18px;padding:0}
+ .nav button:not(.navbrand){width:100%;height:48px;border-radius:24px;display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:14px;padding:0 18px}
+ .lbl{position:static;width:auto;height:auto;clip:auto;font-size:.95rem;font-weight:500}
+ .bar .brand{display:none}
+ .bar{justify-content:flex-end}
+ .bar,.shell{margin-left:208px}
+ .shell{padding-bottom:140px}
+ #np{left:220px;right:12px;bottom:12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,1.6fr) minmax(0,1fr);padding:12px 20px}
  #prog{display:none}
  #pstat{left:20px}#unblock{right:20px}
+}
+@media (min-width:1180px){
+ .bar,.shell{margin-right:352px}
+ #np{left:auto;right:12px;top:12px;bottom:12px;width:328px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:14px;padding:20px;overflow-y:auto;border-radius:28px}
+ #np .np-main{flex:none;flex-direction:column;text-align:center;gap:14px}
+ #np .cover{width:100%;height:auto;aspect-ratio:1;border-radius:28px}
+ #np #title{font-size:1.3rem;font-weight:700}
+ #np .np-mid{width:100%}
+ #upnext{display:block}
+ #pstat,#unblock{position:static;margin:0}
 }
 dialog{background:var(--s1);color:var(--ink);border:0;border-radius:28px;padding:22px;width:min(92vw,420px);margin:auto}
 dialog::backdrop{background:#0009}
@@ -133,18 +167,17 @@ dialog h3{font-size:1rem;margin:14px 0 6px}
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-<linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b79cff"/><stop offset="1" stop-color="#52e8e0"/></linearGradient>
 <symbol id="logo" viewBox="0 0 200 190">
 <mask id="lm" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="190"><rect width="200" height="190" fill="#fff"/><path d="M40 110 C50 110 50 80 60 80 C70 80 66 140 78 140 C90 140 84 50 98 50 C112 50 106 150 120 150 C134 150 128 72 142 72 C152 72 150 108 164 108" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></mask>
-<g fill="none" stroke="url(#lg)" stroke-linecap="round" stroke-linejoin="round"><path d="M16 100 A88 88 0 0 1 108 8" stroke-width="9"/><path d="M104 183 A88 88 0 0 0 190 94" stroke-width="9"/><path d="M40 110 C50 110 50 80 60 80 C70 80 66 140 78 140 C90 140 84 50 98 50 C112 50 106 150 120 150 C134 150 128 72 142 72 C152 72 150 108 164 108" stroke-width="14" mask="url(#lm)"/></g>
+<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M16 100 A88 88 0 0 1 108 8" stroke-width="9"/><path d="M104 183 A88 88 0 0 0 190 94" stroke-width="9"/><path d="M40 110 C50 110 50 80 60 80 C70 80 66 140 78 140 C90 140 84 50 98 50 C112 50 106 150 120 150 C134 150 128 72 142 72 C152 72 150 108 164 108" stroke-width="14" mask="url(#lm)"/></g>
 </symbol></defs></svg>
 <section id="auth">
 <form id="form" class="card">
-<div class="brand"><svg class="logo" viewBox="0 0 200 190" aria-hidden="true"><use href="#logo"/></svg>Groovy</div>
+<div class="brand"><svg class="logo" viewBox="0 0 200 190" aria-hidden="true"><use href="#logo"/></svg> Groovy</div>
 <input class="field" id="user" placeholder="Username" autocomplete="username" autocapitalize="none" required>
 <input class="field" id="pass" type="password" placeholder="Password (10+ characters)" autocomplete="current-password" required>
 <input class="field" id="code" placeholder="Invite code" autocomplete="off" hidden>
-<p id="msg" role="alert"></p>
+<p id="msg" class="msg" role="alert"></p>
 <button class="go" id="submit">Sign in</button>
 <button class="link" type="button" id="swap">New here? Create an account</button>
 </form>
@@ -152,42 +185,78 @@ dialog h3{font-size:1rem;margin:14px 0 6px}
 
 <div id="app" hidden>
 <header class="bar">
-<div class="brand"><svg class="logo" viewBox="0 0 200 190" aria-hidden="true"><use href="#logo"/></svg>Groovy</div>
-<div class="bar-r"><button class="ib" id="theme"></button><button class="ib" id="favbtn" aria-label="Liked songs">♥</button><button class="ib av" id="out" aria-label="Account, sign out"></button></div>
+<button class="brand" id="logo" aria-label="Groovy, go to Home"><svg class="logo" viewBox="0 0 200 190" aria-hidden="true"><use href="#logo"/></svg> Groovy</button>
+<div class="bar-r">
+<button class="ib" id="theme"></button>
+<button class="ib" id="qbtn" aria-label="Playback quality">Auto</button>
+<button class="ib" id="req" aria-label="Request a song"><svg viewBox="0 0 24 24"><path d="M14 10H3v2h11v-2zm0-4H3v2h11V6zM3 16h7v-2H3v2zM19 8h-2v3h-3v2h3v3h2v-3h3v-2h-3V8z"/></svg></button>
+<button class="ib av" id="out" aria-label="Profile"></button>
+</div>
 </header>
+<nav class="nav">
+<button class="brand navbrand" id="logo2" aria-label="Groovy, go to Home"><svg class="logo" viewBox="0 0 200 190" aria-hidden="true"><use href="#logo"/></svg> Groovy</button>
+<button class="on" id="nhome" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg><span class="lbl">Home</span></button>
+<button id="nlib" aria-label="Library"><svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg><span class="lbl">Library</span></button>
+<button id="nlists" aria-label="Playlists"><svg viewBox="0 0 24 24"><path d="M3 10h11v2H3zm0-4h11v2H3zm0 8h7v2H3zm13-1v8l6-4z"/></svg><span class="lbl">Playlists</span></button>
+<button id="party" aria-label="Party"><svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 3-1.34 3-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg><span class="lbl" id="partylbl">Party</span></button>
+</nav>
 <main class="shell">
+<section id="pghome">
 <h1 class="hi" id="hi"></h1>
-<input class="field" type="search" id="q" placeholder="Search songs and artists" aria-label="Search songs and artists">
+<section class="hero" id="hero" hidden><div class="tx"><small id="herolbl"></small><div id="herotitle"></div><small id="heroartist"></small><button class="hero-btn" id="heroplay" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button></div><span class="cover" id="herocover"></span></section>
+<div id="homebox"></div>
+</section>
+<section id="pglib" hidden>
+<input class="field" type="search" id="q" placeholder="Search songs, artists and albums" aria-label="Search songs, artists and albums">
 <div class="chips">
 <button class="chip on" data-t="all">Songs</button>
 <button class="chip" data-t="artists">Artists</button>
+<button class="chip" data-t="albums">Albums</button>
 <button class="chip" data-t="recent">Recent</button>
 <button class="chip" data-t="liked">Liked</button>
 <button class="chip" data-t="lists">Playlists</button>
-<select id="quality" class="chip" aria-label="Sound quality"><option value="auto">Auto quality</option><option value="high">High</option><option value="low">Low (saves data)</option></select>
 </div>
-<section class="hero" id="hero" hidden><div class="tx"><small id="herolbl"></small><div id="herotitle"></div><small id="heroartist"></small><button class="hero-btn" id="heroplay" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button></div><span class="cover" id="herocover"></span></section>
 <div id="list"></div>
+</section>
+<section id="pgprofile" hidden>
+<h1 class="pg">Profile</h1>
+<div class="card2 who"><div class="bigav" id="bigav"></div><div><b id="pfname" style="font-size:1.2rem"></b><small id="pfuser"></small></div></div>
+<form class="card2" id="pform"><h2>Your details</h2>
+<input class="field" id="pfirst" placeholder="First name" maxlength="30" autocomplete="given-name">
+<input class="field" id="plast" placeholder="Last name" maxlength="30" autocomplete="family-name">
+<input class="field" id="puser" placeholder="Username" maxlength="20" autocapitalize="none" autocomplete="username">
+<p class="msg" id="pfmsg" role="alert"></p>
+<button class="go">Save details</button></form>
+<form class="card2" id="pwform"><h2>Change password</h2>
+<input class="field" id="pwcur" type="password" placeholder="Current password" autocomplete="current-password">
+<input class="field" id="pwnew" type="password" placeholder="New password (10+ characters)" autocomplete="new-password">
+<p class="msg" id="pwmsg" role="alert"></p>
+<button class="go">Change password</button></form>
+<div class="card2"><button class="go" id="manage" hidden>Manage users</button><button class="pill" id="signout" style="width:100%;margin-top:10px">Sign out</button></div>
+</section>
+<section id="pgusers" hidden>
+<div style="display:flex;align-items:center;gap:8px"><button class="ib" id="uback" aria-label="Back to profile">←</button><h1 class="pg" style="margin:0">Users</h1></div>
+<p class="msg" id="umsg" role="alert"></p>
+<div id="ulist"></div>
+</section>
 </main>
-<nav class="nav">
-<button class="on" id="home" aria-label="Library"><i><svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg></i><span class="lbl">Library</span></button>
-<button id="party"><i><svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 3-1.34 3-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg></i><span class="lbl" id="partylbl">Party</span></button>
-<button id="req"><i><svg viewBox="0 0 24 24"><path d="M14 10H3v2h11v-2zm0-4H3v2h11V6zM3 16h7v-2H3v2zM19 8h-2v3h-3v2h3v3h2v-3h3v-2h-3V8z"/></svg></i><span class="lbl" id="reqlbl">Request</span></button>
-</nav>
 <footer id="np" hidden>
 <button class="ib" id="npx" aria-label="Close player">⌄</button>
 <small id="pstat" hidden></small><button class="pill go" id="unblock" hidden>Tap to start audio</button>
 <button class="np-main" id="npmain" aria-label="Open player"><span class="cover" id="art"></span><span class="np-text"><span id="title"></span><small id="artist"></small></span></button>
 <div class="np-mid">
 <div class="np-ctl">
+<button class="ib" id="shuf" aria-label="Shuffle" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M10.59 9.17 5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg></button>
 <button class="ib" id="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
 <button class="ib t" id="back10" aria-label="Back 10 seconds">−10</button>
 <button class="fab" id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
 <button class="ib t" id="fwd10" aria-label="Forward 10 seconds">+10</button>
 <button class="ib" id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
+<button class="ib" id="devbtn" aria-label="Play on a device"><svg viewBox="0 0 24 24"><path d="M4 6h18V4H4c-1.1 0-2 .9-2 2v11H0v3h14v-3H4V6zm19 2h-6c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h6c.55 0 1-.45 1-1V9c0-.55-.45-1-1-1zm-1 9h-4v-7h4v7z"/></svg></button>
 </div>
 <div class="np-seek"><small id="cur">0:00</small><input type="range" id="seek" value="0" max="1000" aria-label="Seek"><small id="dur">0:00</small></div>
 </div>
+<div id="upnext"></div>
 <div id="prog"><i></i></div>
 </footer>
 </div>
@@ -196,6 +265,12 @@ dialog h3{font-size:1rem;margin:14px 0 6px}
 <input class="field" id="newname" maxlength="40" placeholder="New playlist name">
 <button class="pill go" id="create">Create and add</button>
 <button class="link" id="close">Done</button></dialog>
+<dialog id="ddlg"><h2>Play on</h2>
+<small>Only one device plays at a time. Your other devices become remote controls.</small>
+<div id="ddev" style="margin-top:10px"></div>
+<p class="msg" id="dmsg2" role="alert"></p>
+<button class="link danger" id="dstop" hidden>Stop remote playback</button>
+<button class="link" id="dclose">Close</button></dialog>
 <dialog id="pdlg"><h2>Listening party</h2>
 <div id="pout">
 <button class="pill go" id="pstart">Start a party</button>
@@ -212,22 +287,29 @@ dialog h3{font-size:1rem;margin:14px 0 6px}
 <button class="pill go" id="pleave">Leave party</button>
 <button class="link" id="pend" hidden>End party for everyone</button>
 </div>
-<p id="pmsg" role="alert" style="color:var(--acc);min-height:1.4em;margin:6px 0"></p>
+<p id="pmsg" class="msg" role="alert"></p>
 <button class="link" id="pclose">Close</button></dialog>
 <dialog id="rdlg"><h2 id="rtitle">Request a song</h2>
 <input class="field" id="rtext" maxlength="120" placeholder="Song and artist">
 <button class="pill go" id="rsend">Send request</button>
-<p id="rmsg" role="alert" style="color:var(--acc);min-height:1.4em;margin:6px 0"></p>
+<p id="rmsg" class="msg" role="alert"></p>
 <div id="rlist" style="max-height:40vh;overflow:auto"></div>
 <button class="link" id="rclose">Close</button></dialog>
 <dialog id="edlg"><h2>Edit song</h2>
-<small style="margin-bottom:10px">Changes the name for everyone and re-sorts the library by artist.</small>
+<small style="margin-bottom:10px">Changes the details for everyone. Separate several artists with commas.</small>
 <input class="field" id="edtitle" maxlength="80" placeholder="Song name">
-<input class="field" id="edartist" maxlength="80" placeholder="Artist">
-<p id="edmsg" role="alert" style="color:var(--acc);min-height:1.4em;margin:6px 0"></p>
+<input class="field" id="edartists" maxlength="200" placeholder="Artists (Artist 1, Artist 2)">
+<input class="field" id="edalbum" maxlength="80" placeholder="Album (optional)">
+<p id="edmsg" class="msg" role="alert"></p>
 <button class="pill go" id="edsave">Save</button>
 <button class="link" id="edreset">Reset to file name</button>
 <button class="link" id="edclose">Cancel</button></dialog>
+<dialog id="udlg"><h2 id="uttl"></h2>
+<small style="margin-bottom:10px">Set a temporary password (10+ characters). They will be signed out everywhere.</small>
+<input class="field" id="upw" type="text" maxlength="200" autocomplete="off" placeholder="Temporary password">
+<p id="udmsg" class="msg" role="alert"></p>
+<button class="pill go" id="usave">Set password</button>
+<button class="link" id="uclose">Cancel</button></dialog>
 <audio id="au"></audio>
 <script src="app.js"></script>
 </body>
