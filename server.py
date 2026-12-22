@@ -302,7 +302,7 @@ class Handler(BaseHTTPRequestHandler):
     def ip(self):
         a = self.client_address[0]
         if a in ("127.0.0.1", "::1"):  # behind the tunnel on this phone
-            fwd = self.headers.get("CF-Connecting-IP") or self.headers.get("X-Forwarded-For", "").split(",")[-1]
+            fwd = self.headers.get("X-Forwarded-For", "").split(",")[-1]  # Tailscale Funnel appends the real visitor last
             return (fwd.strip() or a)[:45]
         return a
 

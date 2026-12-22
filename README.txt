@@ -3,7 +3,9 @@ Groovy
 Setup (Termux): pkg update && pkg install python unzip ffmpeg ; termux-setup-storage
 Install: unzip -o ~/storage/downloads/sidewave.zip -d ~
 Run:     bash ~/sidewave/start.sh 127.0.0.1
-Then publish with cloudflared (cloudflared tunnel --url http://localhost:8000) or Tailscale Funnel.
+Then publish it in a second Termux session with a Cloudflare tunnel:
+   bash tunnel.sh          free address that changes each run (testing)
+   bash tunnel.sh named    your permanent address (token from the Cloudflare dashboard, asked once)
 
 Admin: the username you type at start-up. Create that account FIRST (before sharing the invite code);
 it sees every song request under the Requests button, and can mark them added or delete them.
@@ -18,7 +20,8 @@ Security checklist (host phone)
 - Use a long, unique invite code and 10+ character passwords (the admin account matters most).
 - Keep Android, Termux (from F-Droid) and packages updated: pkg update && pkg upgrade
 - Use a screen lock. Do not root the phone. Do not run other servers in Termux.
-- Publish through Cloudflare Tunnel or Tailscale only. Never forward a router port.
+- Publish through a tunnel (Cloudflare or Tailscale) only. Never forward a router port.
+- The tunnel token (~/.groovy-tunnel-token) is a secret: never share it. If it leaks, delete the tunnel in the dashboard.
 - Back up ~/sidewave/data/users.json. Failed logins and wrong invite codes print in the Termux window.
 - Too many failed logins from one address lock that address out for 10 minutes.
 
@@ -54,4 +57,10 @@ New in this version
 - Play on (device icon in the player): choose which of YOUR devices plays; the others become remotes (like Spotify Connect).
 - Top bar: theme, quality (Auto / HD / Low), request a song, profile. Bottom bar: Home, Library, Playlists, Party.
 - Profile page: first/last name, username, password. Admin also gets "Manage users" (reset password, suspend, delete).
-- Desktop: sidebar + content + player panel on wide screens.
+- Desktop (900px and wider): sidebar (Browse Music / Library), breadcrumb + tabs on top, big hero card, album grids,
+  full-width player bar with volume. At 1200px and wider a right panel adds a Now playing card with Playlists / Albums / Up next.
+
+Updating from GitHub (phone)
+- First time: git clone your repository to ~/sidewave, then copy your old data/ folder into it.
+- Every update: bash ~/sidewave/update.sh   (then restart the server). It rolls back by itself if the new code is broken.
+- data/, cache/ and secrets are listed in .gitignore. Never upload data/ to GitHub: it holds your accounts.
