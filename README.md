@@ -1,2 +1,2 @@
 # Groovy
-Music streaming web app made using Claude
+Music streaming web app
