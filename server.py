@@ -126,7 +126,7 @@ def scan():
 parties = {}
 sessions = {}  # per-user 'Play on' session, same shape as a party
 udevs = {}     # per-user devices that are online
-plock = threading.Lock()
+plock = threading.Condition()  # also wakes phones that are waiting for a change
 CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 def p_pos(p, now):
@@ -187,15 +187,16 @@ def p_reap(now):
         if p["code"] in parties and now - p["born"] > 43200:
             parties.pop(p["code"], None)
 
-def p_touch_m(m, dev, name, now):
+def p_touch_m(m, dev, name, now, low=None):
     for i in [i for i, v in m["dev"].items() if now - v["seen"] > 300]:
         del m["dev"][i]
     if dev not in m["dev"] and len(m["dev"]) >= 5:
         del m["dev"][min(m["dev"], key=lambda i: m["dev"][i]["seen"])]
-    m["dev"][dev] = {"name": name, "seen": now}
+    old = m["dev"].get(dev, {})
+    m["dev"][dev] = {"name": name, "seen": now, "low": old.get("low", False) if low is None else bool(low)}
 
-def p_touch(p, u, dev, name, now):
-    p_touch_m(p["members"].setdefault(u, {"dev": {}}), dev, name, now)
+def p_touch(p, u, dev, name, now, low=None):
+    p_touch_m(p["members"].setdefault(u, {"dev": {}}), dev, name, now, low)
 
 def p_devices(p, now):
     """Every phone currently in the party, keyed 'user:device'."""
@@ -284,6 +285,44 @@ def p_view(p, u, now):
             "player": p_player(p, now), "shuffle": p["shuffle"], "solo": bool(p.get("solo")),
             "devices": [{"id": k, "user": uu, "name": v["name"]} for k, (uu, v) in devs.items()]}
 
+def sig_of(obj):
+    o = {k: v for k, v in obj.items() if k not in ("now", "sig")}
+    return hashlib.md5(json.dumps(o, sort_keys=True).encode()).hexdigest()[:12]
+
+def p_out(p, u, now):
+    v = p_view(p, u, now)
+    v["sig"] = sig_of(v)
+    return v
+
+def sess_out(u, m, now):
+    p = sessions.get(u)
+    mine = [{"id": f"{u}:{i}", "user": u, "name": v["name"]} for i, v in m["dev"].items() if now - v["seen"] < 12]
+    ses = p_out(p, u, now) if p else None
+    return {"now": now, "devices": mine, "session": ses, "sig": sig_of({"devices": mine, "s": ses and ses["sig"]})}
+
+def wait_s(d):
+    """How long (0-4 s) this request may wait for something to change. Never when it carries an action."""
+    try:
+        w = float(d.get("wait") or 0)
+    except (TypeError, ValueError):
+        w = 0
+    return 0 if d.get("do") else max(0.0, min(w, 4.0))
+
+def warm_low(sid):
+    f = songs.get(sid)
+    if f:
+        try:
+            low_copy(sid, f)
+        except Exception:
+            pass
+
+def p_warm(p, now):
+    """If anyone here listens on Low, convert the current and next song now so switching is instant."""
+    if not any(v.get("low") and now - v["seen"] < 30 for m in p["members"].values() for v in m["dev"].values()):
+        return
+    for sid in ([p["song"]] if p["song"] else []) + p["queue"][:1]:
+        threading.Thread(target=warm_low, args=(sid,), daemon=True).start()
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "Groovy"
     sys_version = ""
@@ -346,7 +385,10 @@ class Handler(BaseHTTPRequestHandler):
             https = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
             self.send_header("Set-Cookie", f"sw={cookie[0]}; Max-Age={cookie[1]}; Path=/; HttpOnly; SameSite=Lax{https}")
         self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # the phone went away while waiting
 
     def fail(self, msg, code=400):
         self.send_json({"error": msg}, code)
@@ -503,15 +545,17 @@ class Handler(BaseHTTPRequestHandler):
         name = " ".join(str(d.get("name", "Browser")).split())[:30] or "Browser"
         if not dev:
             return self.fail("Bad request")
+        low = d.get("low")
         err, out = None, None
         with plock:
             m = udevs.setdefault(u, {"dev": {}})
-            p_touch_m(m, dev, name, now)
+            before = sess_out(u, m, now)["sig"]
+            p_touch_m(m, dev, name, now, low)
             p = sessions.get(u)
             if p and not any(now - v["seen"] < 60 for v in m["dev"].values()):
                 sessions.pop(u, None)
                 p = None
-            mine = [{"id": f"{u}:{i}", "user": u, "name": v["name"]} for i, v in m["dev"].items() if now - v["seen"] < 12]
+            mine = sess_out(u, m, now)["devices"]
             if path == "/api/session/sync":
                 msg = None
                 if p:
@@ -523,10 +567,27 @@ class Handler(BaseHTTPRequestHandler):
                             and p_player(p, now) == f"{u}:{dev}"):
                         p["dur"] = float(dur)
                     p_tick(p, now)
+                after = sess_out(u, m, now)["sig"]
+                if after != before:
+                    plock.notify_all()
+                    if p:
+                        p_warm(p, now)
                 if msg:
                     err = (msg, 403)
                 else:
-                    out = {"now": now, "devices": mine, "session": p_view(p, u, now) if p else None}
+                    wait = wait_s(d)
+                    if wait and d.get("sig") == after:  # hold the request until something changes
+                        end = time.time() + wait
+                        while end - time.time() > 0:
+                            plock.wait(min(end - time.time(), 1.0))
+                            t2 = time.time()
+                            p_touch_m(m, dev, name, t2, low)
+                            if sessions.get(u):
+                                p_tick(sessions[u], t2)
+                            if sess_out(u, m, t2)["sig"] != after:
+                                break
+                        now = time.time()
+                    out = sess_out(u, m, now)
             elif path == "/api/session/transfer":
                 target, song = str(d.get("target", "")), d.get("song")
                 try:
@@ -540,9 +601,12 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     p = sessions[u] = p_new("", u, {u: m}, target, now)
                     p.update(song=song, pos=pos, ts=now, playing=bool(d.get("playing")), solo=True)
-                    out = {"now": now, "devices": mine, "session": p_view(p, u, now)}
+                    p_warm(p, now)
+                    plock.notify_all()
+                    out = sess_out(u, m, now)
             elif path == "/api/session/end":
                 sessions.pop(u, None)
+                plock.notify_all()
                 out = {"ok": True}
             else:
                 return self.send_error(404)
@@ -658,6 +722,7 @@ class Handler(BaseHTTPRequestHandler):
         now = time.time()
         dev = str(d.get("dev", ""))[:40]
         name = " ".join(str(d.get("name", "Browser")).split())[:30] or "Browser"
+        low = d.get("low")
         err, out = None, None
         with plock:
             p_reap(now)
@@ -672,8 +737,8 @@ class Handler(BaseHTTPRequestHandler):
                         p_leave(p, u)
                     code = "".join(secrets.choice(CODE_CHARS) for _ in range(6))
                     p = parties[code] = p_new(code, u, {}, f"{u}:{dev}", now)
-                    p_touch(p, u, dev, name, now)
-                    out = p_view(p, u, now)
+                    p_touch(p, u, dev, name, now, low)
+                    out = p_out(p, u, now)
             elif path == "/api/party/join":
                 ip = self.ip()
                 q = parties.get(str(d.get("code", "")).strip().upper()[:6])
@@ -687,8 +752,8 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     if p and p is not q:
                         p_leave(p, u)
-                    p_touch(q, u, dev, name, now)
-                    out = p_view(q, u, now)
+                    p_touch(q, u, dev, name, now, low)
+                    out = p_out(q, u, now)
             elif path in ("/api/party/leave", "/api/party/end"):
                 if p and path.endswith("end") and p["host"] == u:
                     parties.pop(p["code"], None)
@@ -699,7 +764,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not p:
                     err = ("Not in a party", 404)
                 else:
-                    p_touch(p, u, dev, name, now)
+                    before = p_out(p, u, now)["sig"]
+                    p_touch(p, u, dev, name, now, low)
                     p_tick(p, now)
                     a = d.get("do")
                     msg = p_act(p, u, a, now, f"{u}:{dev}") if isinstance(a, dict) else None
@@ -708,12 +774,34 @@ class Handler(BaseHTTPRequestHandler):
                             and p_player(p, now) == f"{u}:{dev}"):
                         p["dur"] = float(dur)
                     p_tick(p, now)
+                    after = p_out(p, u, now)["sig"]
+                    if after != before:
+                        plock.notify_all()
+                        p_warm(p, now)
                     if msg:
                         err = (msg, 403)
                     else:
-                        out = p_view(p, u, now)
+                        wait = wait_s(d)
+                        if wait and d.get("sig") == after:  # hold the request until something changes
+                            end = time.time() + wait
+                            while end - time.time() > 0:
+                                plock.wait(min(end - time.time(), 1.0))
+                                t2 = time.time()
+                                if parties.get(p["code"]) is not p or u not in p["members"]:
+                                    break
+                                p_touch(p, u, dev, name, t2, low)
+                                p_tick(p, t2)
+                                if p_out(p, u, t2)["sig"] != after:
+                                    break
+                            now = time.time()
+                        if parties.get(p["code"]) is not p or u not in p["members"]:
+                            err = ("The party ended", 404)
+                        else:
+                            out = p_out(p, u, now)
             else:
                 return self.send_error(404)
+            if path != "/api/party/sync":
+                plock.notify_all()
         if err:
             return self.fail(*err)
         self.send_json(out)
@@ -816,7 +904,7 @@ class Handler(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
-    slots = threading.BoundedSemaphore(64)  # cap simultaneous connections
+    slots = threading.BoundedSemaphore(192)  # cap simultaneous connections (each phone keeps one waiting request open)
 
     def process_request(self, request, client_address):
         if not self.slots.acquire(blocking=False):
@@ -835,5 +923,6 @@ if __name__ == "__main__":
     if not ROOT.is_dir():
         sys.exit(f"Music folder not found: {ROOT}")
     print("Admin:", ADMIN or "(none set, nobody can see all requests)")
+    threading.stack_size(512 * 1024)  # many small threads: each waiting phone holds one
     print(f"{len(scan())} songs. Open http://{HOST}:{PORT} ")
     Server((HOST, PORT), Handler).serve_forever()

@@ -125,7 +125,7 @@ input[type=range]{accent-color:var(--acc);width:100%}
 .nav{max-width:520px;margin:0 auto}
 #np{max-width:640px;margin:0 auto}
 @media (max-width:899px){
- #np:not(.ex) .np-seek,#np:not(.ex) #prev,#np:not(.ex) #back10,#np:not(.ex) #fwd10,#np:not(.ex) #shuf,#np:not(.ex) #devbtn{display:none}
+ #np:not(.ex) #album,#np:not(.ex) .np-seek,#np:not(.ex) #prev,#np:not(.ex) #back10,#np:not(.ex) #fwd10,#np:not(.ex) #shuf,#np:not(.ex) #devbtn{display:none}
  #np:not(.ex) .fab{width:48px;height:48px}
  #np.ex{inset:0;max-width:none;border-radius:0;flex-direction:column;justify-content:center;gap:22px;padding:24px;z-index:50;box-shadow:none;background:linear-gradient(180deg,color-mix(in srgb,var(--c,#9a3fe0) 40%,var(--bg)),var(--bg) 72%)}
  #np.ex #prog{display:none}
@@ -218,6 +218,21 @@ input[type=range]{accent-color:var(--acc);width:100%}
  .ritem .tx small{white-space:nowrap}
  .ritem>small{margin-left:auto;white-space:nowrap}
 }
+.acct{position:relative;display:flex;align-items:center}
+.menu{position:absolute;right:0;top:calc(100% + 8px);min-width:190px;background:var(--s2);border-radius:16px;padding:6px;box-shadow:0 12px 32px #0009;z-index:70}
+.menu button{display:flex;align-items:center;width:100%;justify-content:flex-start;padding:0 14px;border-radius:10px}
+.menu button:hover,.menu button:focus-visible{background:var(--s1)}
+.pill.more{margin-top:14px}
+.ritem .tx small{overflow:hidden;text-overflow:ellipsis}
+.wv1{animation:wvmove 3.4s linear infinite}
+.wv2{transform-origin:0 70px;animation:wvpulse 1.2s ease-in-out infinite alternate}
+.wvb{opacity:.35}
+.wvb .wv1{animation-duration:6s;animation-direction:reverse}
+.wvb .wv2{animation-duration:1.9s;animation-delay:-.6s}
+@keyframes wvmove{to{transform:translateX(-300px)}}
+@keyframes wvpulse{from{transform:scaleY(.5)}to{transform:scaleY(1.15)}}
+.feat:not(.playing) .wv1,.feat:not(.playing) .wv2{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.wv1,.wv2{animation:none}}
 dialog{background:var(--s1);color:var(--ink);border:0;border-radius:28px;padding:22px;width:min(92vw,420px);margin:auto}
 dialog::backdrop{background:#0009}
 dialog h2{font-size:1.3rem;margin-bottom:10px}
@@ -250,7 +265,8 @@ dialog h3{font-size:1rem;margin:14px 0 6px}
 <button class="ib" id="theme"></button>
 <button class="ib" id="qbtn" aria-label="Playback quality">Auto</button>
 <button class="ib" id="req" aria-label="Request a song"><svg viewBox="0 0 24 24"><path d="M14 10H3v2h11v-2zm0-4H3v2h11V6zM3 16h7v-2H3v2zM19 8h-2v3h-3v2h3v3h2v-3h3v-2h-3V8z"/></svg></button>
-<button class="ib av" id="out" aria-label="Profile"></button><button class="ib" id="barname" aria-label="Open profile"></button>
+<div class="acct"><button class="ib av" id="out" aria-label="Account menu" aria-haspopup="menu" aria-expanded="false"></button><button class="ib" id="barname" aria-label="Account menu" aria-haspopup="menu"></button>
+<div class="menu" id="umenu" role="menu" hidden><button role="menuitem" id="mAccount">Account</button><button role="menuitem" id="mSignout">Sign Out</button></div></div>
 </div>
 </header>
 <aside class="side">
@@ -315,8 +331,10 @@ dialog h3{font-size:1rem;margin:14px 0 6px}
 </main>
 <aside class="rail" id="rail">
 <div class="rail-top"><span>Now playing</span></div>
-<div class="feat"><div class="feat-head"><span class="cover" id="featcover"></span><div class="tx"><b id="feattitle"></b><small id="featsub"></small></div></div>
-<svg class="wave" viewBox="0 0 300 120" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".35"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path d="M0 70 C30 70 40 28 70 28 C100 28 100 102 130 102 C160 102 160 40 190 40 C220 40 232 84 262 70 L300 48 V120 H0Z" fill="url(#wg)"/><path d="M0 70 C30 70 40 28 70 28 C100 28 100 102 130 102 C160 102 160 40 190 40 C220 40 232 84 262 70 L300 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+<div class="feat" id="feat"><div class="feat-head"><span class="cover" id="featcover"></span><div class="tx"><b id="feattitle"></b><small id="featsub"></small><small id="featalb" hidden></small></div></div>
+<svg class="wave" viewBox="0 0 300 120" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".35"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+<g class="wvb"><g class="wv1"><g class="wv2"><path d="M0 70 C50 10 100 10 150 70 S250 130 300 70 S400 10 450 70 S550 130 600 70" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g></g></g>
+<g class="wv1"><g class="wv2"><path d="M0 70 C50 10 100 10 150 70 S250 130 300 70 S400 10 450 70 S550 130 600 70 V120 H0Z" fill="url(#wg)"/><path d="M0 70 C50 10 100 10 150 70 S250 130 300 70 S400 10 450 70 S550 130 600 70" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></g></g></svg>
 <div class="feat-foot"><button class="ib" id="featheart" aria-label="Like">♡</button><button class="ib" id="featdev" aria-label="Play on a device"><svg viewBox="0 0 24 24"><path d="M4 6h18V4H4c-1.1 0-2 .9-2 2v11H0v3h14v-3H4V6zm19 2h-6c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h6c.55 0 1-.45 1-1V9c0-.55-.45-1-1-1zm-1 9h-4v-7h4v7z"/></svg></button><button class="fab" id="featplay" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button></div></div>
 <div class="rtabs"><button class="on" data-r="lists">Playlists</button><button data-r="albums">Albums</button><button data-r="next">Up next</button></div>
 <div id="rbody"></div>
@@ -324,7 +342,7 @@ dialog h3{font-size:1rem;margin:14px 0 6px}
 <footer id="np" hidden>
 <button class="ib" id="npx" aria-label="Close player">⌄</button>
 <small id="pstat" hidden></small><button class="pill go" id="unblock" hidden>Tap to start audio</button>
-<button class="np-main" id="npmain" aria-label="Open player"><span class="cover" id="art"></span><span class="np-text"><span id="title"></span><small id="artist"></small></span></button>
+<button class="np-main" id="npmain" aria-label="Open player"><span class="cover" id="art"></span><span class="np-text"><span id="title"></span><small id="artist"></small><small id="album" hidden></small></span></button>
 <div class="np-mid">
 <div class="np-ctl">
 <button class="ib" id="shuf" aria-label="Shuffle" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M10.59 9.17 5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg></button>
@@ -391,7 +409,7 @@ dialog h3{font-size:1rem;margin:14px 0 6px}
 <p id="udmsg" class="msg" role="alert"></p>
 <button class="pill go" id="usave">Set password</button>
 <button class="link" id="uclose">Cancel</button></dialog>
-<audio id="au"></audio>
+<audio id="au" preload="auto"></audio>
 <script src="app.js"></script>
 </body>
 </html>

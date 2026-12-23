@@ -64,3 +64,8 @@ Updating from GitHub (phone)
 - First time: git clone your repository to ~/sidewave, then copy your old data/ folder into it.
 - Every update: bash ~/sidewave/update.sh   (then restart the server). It rolls back by itself if the new code is broken.
 - data/, cache/ and secrets are listed in .gitignore. Never upload data/ to GitHub: it holds your accounts.
+
+Speed notes
+- Phones keep one request open (up to 4 s) and get changes the moment they happen, so switching the playing device,
+  pausing from another phone, etc. is near-instant. The server allows up to 192 connections at once.
+- If anyone listens on Low, the Low copy of the current and next song is made in the background ahead of time.
