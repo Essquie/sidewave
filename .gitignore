@@ -1,0 +1,7 @@
+# never put these on GitHub: they hold accounts, password hashes and secrets
+data/
+cache/
+__pycache__/
+*.pyc
+*.token
+.env

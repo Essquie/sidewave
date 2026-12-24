@@ -69,3 +69,12 @@ Speed notes
 - Phones keep one request open (up to 4 s) and get changes the moment they happen, so switching the playing device,
   pausing from another phone, etc. is near-instant. The server allows up to 192 connections at once.
 - If anyone listens on Low, the Low copy of the current and next song is made in the background ahead of time.
+
+Latest changes
+- Shuffle: plays every song of the list you are in once, then carries on with random songs from the whole library,
+  and starts over when everything has played. It never stops and never plays the same song twice in a row.
+- Seeking: dragging the bar only moves the bar; the song jumps once when you let go. In "Play on" and parties the
+  playing phone jumps immediately. Songs can be kept privately by the browser for an hour (private, never by Cloudflare).
+- Select button (next to search): tick several songs, then "Add to playlist". Duplicates are skipped.
+- Playlists: delete is in a small three-dot menu.
+- Smaller, calmer sizes throughout. The Groovy logo always goes Home. Lock-screen controls (play/pause/next/previous).

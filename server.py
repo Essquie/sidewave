@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Groovy: stream a music folder. Usage: SIDEWAVE_CODE=... python server.py [folder]"""
-import hashlib, hmac, json, os, random, re, secrets, subprocess, sys, threading, time
+import email.utils, hashlib, hmac, json, os, random, re, secrets, subprocess, sys, threading, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from http.cookies import SimpleCookie
 from pathlib import Path
@@ -137,18 +137,22 @@ def p_push(p):
         p["history"] = (p["history"] + [p["song"]])[-50:]
 
 def p_pick_shuffle(p):
-    """Random song that has not played yet in this round; a new round starts when all have."""
-    pool = p["pool"] or list(songs)
-    p["bag"] = [i for i in p["bag"] if i in pool]
-    if not p["bag"]:
-        p["bag"] = [i for i in pool if i != p["song"] or len(pool) == 1]
-        random.shuffle(p["bag"])
-    return p["bag"].pop() if p["bag"] else None
+    """1) every song of the chosen list once, 2) then random songs from the whole library,
+    3) when everything has played, start over. Never the same song twice in a row."""
+    everything = list(songs)
+    here = p["song"]
+    fresh = lambda ids: [i for i in ids if i != here and i not in p["seen"]]
+    c = fresh(p["pool"] or everything) or fresh(everything)
+    if not c:
+        p["seen"] = {here} if here else set()
+        c = [i for i in everything if i != here] or everything
+    return random.choice(c) if c else None
 
 def p_advance(p, at):
     nxt = p["queue"].pop(0) if p["queue"] else (p_pick_shuffle(p) if p["shuffle"] else None)
     if nxt:
         p_push(p)
+        p["seen"].add(nxt)
         p.update(song=nxt, pos=0.0, ts=at, playing=True, dur=None)
     else:
         p.update(pos=0.0, ts=at, playing=False)
@@ -160,12 +164,12 @@ def p_pool(p, lst):
     if isinstance(lst, list):
         pool = [i for i in lst if isinstance(i, str) and i in songs][:2000]
         if pool != p["pool"]:
-            p["pool"], p["bag"] = pool, []
+            p["pool"], p["seen"] = pool, ({p["song"]} if p["song"] else set())  # the song playing now counts as played
 
 def p_new(code, host, members, player, now):
     return {"code": code, "host": host, "members": members, "player": player, "song": None, "playing": False,
             "pos": 0.0, "ts": now, "dur": None, "queue": [], "history": [], "born": now,
-            "shuffle": False, "pool": [], "bag": []}
+            "shuffle": False, "pool": [], "seen": set(), "sk": 0}
 
 def p_tick(p, now):
     # fallback only: the playing phone normally reports "ended" first (see p_act)
@@ -214,8 +218,7 @@ def p_player(p, now):
 def p_start(p, sid, now, push=True):
     if push:
         p_push(p)
-    if sid in p["bag"]:
-        p["bag"].remove(sid)
+    p["seen"].add(sid)
     p.update(song=sid, pos=0.0, ts=now, playing=True, dur=None)
 
 def p_act(p, u, a, now, key=""):
@@ -235,7 +238,10 @@ def p_act(p, u, a, now, key=""):
         p["queue"].append(sid)
         return None
     if k == "shuffle":
-        p["shuffle"] = bool(a.get("on"))
+        on = bool(a.get("on"))
+        if on and not p["shuffle"]:
+            p["seen"] = {p["song"]} if p["song"] else set()
+        p["shuffle"] = on
         p_pool(p, a.get("list"))
         return None
     if k == "device":
@@ -247,6 +253,7 @@ def p_act(p, u, a, now, key=""):
     if k == "play" and p["song"]:
         if p["dur"] and pos >= p["dur"]:
             pos = 0.0
+            p["sk"] += 1
         p.update(pos=pos, ts=now, playing=True)
     elif k == "pause":
         p.update(pos=pos, ts=now, playing=False)
@@ -260,6 +267,7 @@ def p_act(p, u, a, now, key=""):
             p_next(p, now)
         else:
             p.update(pos=min(max(t, 0.0), p["dur"]) if p["dur"] else max(t, 0.0), ts=now)
+            p["sk"] += 1
     elif k == "set":
         if a.get("id") not in songs:
             return "Unknown song"
@@ -270,6 +278,7 @@ def p_act(p, u, a, now, key=""):
     elif k == "prev" and p["song"]:
         if pos > 3 or not p["history"]:
             p.update(pos=0.0, ts=now)
+            p["sk"] += 1
         else:
             before = p["history"].pop()
             p["queue"] = ([p["song"]] + p["queue"])[:50]
@@ -282,7 +291,7 @@ def p_view(p, u, now):
     devs = p_devices(p, now)
     return {"now": now, "code": p["code"], "host": p["host"], "song": p["song"], "playing": p["playing"],
             "pos": p["pos"], "ts": p["ts"], "dur": p["dur"], "queue": p["queue"], "members": list(p["members"]),
-            "player": p_player(p, now), "shuffle": p["shuffle"], "solo": bool(p.get("solo")),
+            "player": p_player(p, now), "shuffle": p["shuffle"], "solo": bool(p.get("solo")), "sk": p["sk"],
             "devices": [{"id": k, "user": uu, "name": v["name"]} for k, (uu, v) in devs.items()]}
 
 def sig_of(obj):
@@ -882,9 +891,20 @@ class Handler(BaseHTTPRequestHandler):
         if start > end:
             self.send_error(416)
             return
+        mtime = int(file.stat().st_mtime)
+        etag = f'"{size}-{mtime}"'
+        if status == 200 and self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         self.send_response(status)
         self.send_header("Content-Type", TYPES[file.suffix.lower()])
         self.send_header("Accept-Ranges", "bytes")
+        self.send_header("ETag", etag)
+        self.send_header("Last-Modified", email.utils.formatdate(mtime, usegmt=True))
+        self.send_header("Cache-Control", "private, max-age=3600")  # private: never stored by Cloudflare or shared caches
         self.send_header("Content-Length", str(end - start + 1))
         if status == 206:
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
