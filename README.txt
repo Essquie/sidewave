@@ -78,3 +78,15 @@ Latest changes
 - Select button (next to search): tick several songs, then "Add to playlist". Duplicates are skipped.
 - Playlists: delete is in a small three-dot menu.
 - Smaller, calmer sizes throughout. The Groovy logo always goes Home. Lock-screen controls (play/pause/next/previous).
+
+Parties (updated)
+- Starting a party keeps playing the song you are listening to; the party starts with it, at the same spot.
+- Two play modes (anyone in the party can switch): "All devices" = every phone plays in sync (default),
+  "One device" = only the chosen phone plays and the others are remotes.
+- A phone that reloads the page or loses its connection rejoins its party by itself.
+- The song that is playing shows a small play/pause button in lists; tapping its row also pauses/resumes.
+
+Phone look
+- Deep purple glass style (dark) or lilac glass (light): big artwork card on Home, glass list panels, floating
+  nav, and a full-screen player with artwork behind a glass control card (time left, shuffle, Play on).
+- The desktop layout is unchanged (black with lime accents).

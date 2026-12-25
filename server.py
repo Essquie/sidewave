@@ -166,10 +166,10 @@ def p_pool(p, lst):
         if pool != p["pool"]:
             p["pool"], p["seen"] = pool, ({p["song"]} if p["song"] else set())  # the song playing now counts as played
 
-def p_new(code, host, members, player, now):
+def p_new(code, host, members, player, now, mode="all"):
     return {"code": code, "host": host, "members": members, "player": player, "song": None, "playing": False,
             "pos": 0.0, "ts": now, "dur": None, "queue": [], "history": [], "born": now,
-            "shuffle": False, "pool": [], "seen": set(), "sk": 0}
+            "shuffle": False, "pool": [], "seen": set(), "sk": 0, "mode": mode}
 
 def p_tick(p, now):
     # fallback only: the playing phone normally reports "ended" first (see p_act)
@@ -224,7 +224,7 @@ def p_start(p, sid, now, push=True):
 def p_act(p, u, a, now, key=""):
     k = a.get("act")
     if k == "ended":  # only the phone that is playing may say a song finished, and only once
-        if key == p_player(p, now) and a.get("sid") == p["song"] and p["playing"] and p_pos(p, now) >= 1:
+        if (p["mode"] == "all" or key == p_player(p, now)) and a.get("sid") == p["song"] and p["playing"] and p_pos(p, now) >= 1:
             p_next(p, now)
         return None
     if k == "queue":
@@ -244,9 +244,13 @@ def p_act(p, u, a, now, key=""):
         p["shuffle"] = on
         p_pool(p, a.get("list"))
         return None
+    if k == "mode":
+        p["mode"] = "one" if a.get("value") == "one" else "all"
+        return None
     if k == "device":
         if str(a.get("dev")) in p_devices(p, now):
             p["player"] = str(a["dev"])
+            p["mode"] = "one"  # choosing one phone means: only that phone plays
             return None
         return "That phone is not available"
     pos = p_pos(p, now)
@@ -291,7 +295,7 @@ def p_view(p, u, now):
     devs = p_devices(p, now)
     return {"now": now, "code": p["code"], "host": p["host"], "song": p["song"], "playing": p["playing"],
             "pos": p["pos"], "ts": p["ts"], "dur": p["dur"], "queue": p["queue"], "members": list(p["members"]),
-            "player": p_player(p, now), "shuffle": p["shuffle"], "solo": bool(p.get("solo")), "sk": p["sk"],
+            "player": p_player(p, now), "shuffle": p["shuffle"], "solo": bool(p.get("solo")), "sk": p["sk"], "mode": p["mode"],
             "devices": [{"id": k, "user": uu, "name": v["name"]} for k, (uu, v) in devs.items()]}
 
 def sig_of(obj):
@@ -303,11 +307,12 @@ def p_out(p, u, now):
     v["sig"] = sig_of(v)
     return v
 
-def sess_out(u, m, now):
+def sess_out(u, m, now, pc=None):
     p = sessions.get(u)
     mine = [{"id": f"{u}:{i}", "user": u, "name": v["name"]} for i, v in m["dev"].items() if now - v["seen"] < 12]
     ses = p_out(p, u, now) if p else None
-    return {"now": now, "devices": mine, "session": ses, "sig": sig_of({"devices": mine, "s": ses and ses["sig"]})}
+    return {"now": now, "devices": mine, "session": ses, "party": pc,
+            "sig": sig_of({"devices": mine, "s": ses and ses["sig"], "pc": pc})}
 
 def wait_s(d):
     """How long (0-4 s) this request may wait for something to change. Never when it carries an action."""
@@ -558,13 +563,14 @@ class Handler(BaseHTTPRequestHandler):
         err, out = None, None
         with plock:
             m = udevs.setdefault(u, {"dev": {}})
-            before = sess_out(u, m, now)["sig"]
+            pc = lambda: next((x["code"] for x in parties.values() if u in x["members"] and dev in x["members"][u]["dev"]), None)
+            before = sess_out(u, m, now, pc())["sig"]
             p_touch_m(m, dev, name, now, low)
             p = sessions.get(u)
             if p and not any(now - v["seen"] < 60 for v in m["dev"].values()):
                 sessions.pop(u, None)
                 p = None
-            mine = sess_out(u, m, now)["devices"]
+            mine = sess_out(u, m, now, pc())["devices"]
             if path == "/api/session/sync":
                 msg = None
                 if p:
@@ -573,10 +579,10 @@ class Handler(BaseHTTPRequestHandler):
                     msg = p_act(p, u, a, now, f"{u}:{dev}") if isinstance(a, dict) else None
                     sid, dur = d.get("sid"), d.get("dur")
                     if (p["dur"] is None and sid == p["song"] and isinstance(dur, (int, float)) and 5 < dur < 7200
-                            and p_player(p, now) == f"{u}:{dev}"):
+                            and (p["mode"] == "all" or p_player(p, now) == f"{u}:{dev}")):
                         p["dur"] = float(dur)
                     p_tick(p, now)
-                after = sess_out(u, m, now)["sig"]
+                after = sess_out(u, m, now, pc())["sig"]
                 if after != before:
                     plock.notify_all()
                     if p:
@@ -593,10 +599,10 @@ class Handler(BaseHTTPRequestHandler):
                             p_touch_m(m, dev, name, t2, low)
                             if sessions.get(u):
                                 p_tick(sessions[u], t2)
-                            if sess_out(u, m, t2)["sig"] != after:
+                            if sess_out(u, m, t2, pc())["sig"] != after:
                                 break
                         now = time.time()
-                    out = sess_out(u, m, now)
+                    out = sess_out(u, m, now, pc())
             elif path == "/api/session/transfer":
                 target, song = str(d.get("target", "")), d.get("song")
                 try:
@@ -608,11 +614,11 @@ class Handler(BaseHTTPRequestHandler):
                 elif song not in songs:
                     err = ("Pick a song first", 400)
                 else:
-                    p = sessions[u] = p_new("", u, {u: m}, target, now)
+                    p = sessions[u] = p_new("", u, {u: m}, target, now, "one")
                     p.update(song=song, pos=pos, ts=now, playing=bool(d.get("playing")), solo=True)
                     p_warm(p, now)
                     plock.notify_all()
-                    out = sess_out(u, m, now)
+                    out = sess_out(u, m, now, pc())
             elif path == "/api/session/end":
                 sessions.pop(u, None)
                 plock.notify_all()
@@ -745,8 +751,17 @@ class Handler(BaseHTTPRequestHandler):
                     if p:
                         p_leave(p, u)
                     code = "".join(secrets.choice(CODE_CHARS) for _ in range(6))
-                    p = parties[code] = p_new(code, u, {}, f"{u}:{dev}", now)
+                    p = parties[code] = p_new(code, u, {}, f"{u}:{dev}", now, "one" if d.get("mode") == "one" else "all")
+                    song = d.get("song")
+                    if song in songs:  # keep playing the song the host is listening to right now
+                        try:
+                            pos = max(0.0, float(d.get("pos") or 0))
+                        except (TypeError, ValueError):
+                            pos = 0.0
+                        p.update(song=song, pos=pos, ts=now, playing=bool(d.get("playing")), seen={song})
+                    sessions.pop(u, None)  # the party takes over from any "Play on" session
                     p_touch(p, u, dev, name, now, low)
+                    p_warm(p, now)
                     out = p_out(p, u, now)
             elif path == "/api/party/join":
                 ip = self.ip()
@@ -761,6 +776,7 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     if p and p is not q:
                         p_leave(p, u)
+                    sessions.pop(u, None)
                     p_touch(q, u, dev, name, now, low)
                     out = p_out(q, u, now)
             elif path in ("/api/party/leave", "/api/party/end"):
@@ -780,7 +796,7 @@ class Handler(BaseHTTPRequestHandler):
                     msg = p_act(p, u, a, now, f"{u}:{dev}") if isinstance(a, dict) else None
                     sid, dur = d.get("sid"), d.get("dur")
                     if (p["dur"] is None and sid == p["song"] and isinstance(dur, (int, float)) and 5 < dur < 7200
-                            and p_player(p, now) == f"{u}:{dev}"):
+                            and (p["mode"] == "all" or p_player(p, now) == f"{u}:{dev}")):
                         p["dur"] = float(dur)
                     p_tick(p, now)
                     after = p_out(p, u, now)["sig"]

@@ -124,20 +124,84 @@ input[type=range]{accent-color:var(--acc);width:100%}
 .lblcap{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;font-weight:700}
 .nav{max-width:520px;margin:0 auto}
 #np{max-width:640px;margin:0 auto}
+.np-head{display:none}
+.libhead{display:none}
+.nowbtn{width:32px;height:32px;min-width:32px;min-height:32px;border-radius:50%;background:var(--g);color:var(--onp);display:grid;place-items:center;flex:none;padding:0}
+.nowbtn svg{width:16px;height:16px}
+.seg{display:flex;gap:6px;margin:6px 0}
+.seg .pill{flex:1;opacity:.8}
+.seg .pill.on{background:var(--g);color:var(--onp);opacity:1}
+/* ---------- phone look: deep purple glass ---------- */
 @media (max-width:899px){
+ :root[data-theme="dark"]{--bg:#0d0620;--s1:rgba(255,255,255,.07);--s2:rgba(255,255,255,.11);--ink:#f6f0ff;--soft:#b9abd9;--line:rgba(255,255,255,.14);--acc:#ff7ab8;--g:linear-gradient(135deg,#ff5c9d,#8b5cf6);--onp:#fff;--sec:rgba(255,111,174,.24);--onsec:#ffd6e8;--tonal:rgba(255,255,255,.13);--ontonal:#f6f0ff;--logo:#fff;--solid:#1d1040}
+ :root[data-theme="light"]{--bg:#e9defb;--s1:rgba(255,255,255,.55);--s2:rgba(255,255,255,.78);--ink:#1f1235;--soft:#6a5a8c;--line:rgba(70,40,120,.14);--acc:#c2185b;--g:linear-gradient(135deg,#ec407a,#7c4dff);--onp:#fff;--sec:rgba(124,77,255,.2);--onsec:#3a1a78;--tonal:rgba(124,77,255,.14);--ontonal:#2d1646;--logo:#000;--solid:#f5effd}
+ body::before{top:0;left:0;width:100%;height:100%;filter:none;opacity:1;background:radial-gradient(90% 42% at 8% 0%,rgba(139,92,246,.55),transparent 70%),radial-gradient(70% 36% at 100% 22%,rgba(255,92,157,.34),transparent 70%),linear-gradient(180deg,#1c0d40 0%,#0d0620 55%,#08031a 100%)}
+ :root[data-theme="light"] body::before{opacity:1;background:radial-gradient(90% 42% at 8% 0%,rgba(167,139,250,.6),transparent 70%),radial-gradient(70% 36% at 100% 22%,rgba(244,143,177,.5),transparent 70%),linear-gradient(180deg,#e4d8fa 0%,#efe8fc 60%,#f6f1fd 100%)}
+ .bar .ib{background:var(--s2);border:1px solid var(--line)}
+ .field,.card,.card2,.ucard{border:1px solid var(--line)}
+ .libhead{display:block;margin:2px 2px 12px}
+ .libhead h1.pg{margin:0;font-size:1.6rem}
+ .chip{background:var(--s2);border:1px solid var(--line)}
+ .chip.on{background:var(--g);color:#fff;border-color:transparent}
+ .glass{background:var(--s1);border:1px solid var(--line);border-radius:28px;padding:4px 14px;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+ .glass .row{border-radius:0;border-bottom:1px solid var(--line);padding:9px 0}
+ .glass .row:hover{background:none}
+ .glass .row:last-child{border-bottom:0}
+ .glass .grp{padding:12px 0 2px}
+ .hero{position:relative;display:block;min-height:176px;padding:0;border-radius:28px;overflow:hidden;color:#fff;background:linear-gradient(160deg,var(--c,#8b5cf6),color-mix(in srgb,var(--c,#8b5cf6) 35%,#12062e));box-shadow:0 10px 30px rgba(0,0,0,.35)}
+ .hero .cover{position:absolute;inset:0;width:100%;height:100%;border-radius:0;opacity:.9}
+ .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(10,4,28,.8) 0%,rgba(10,4,28,.08) 62%)}
+ .hero .tx{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:flex-end;min-height:176px;padding:16px}
+ .hero small{color:rgba(255,255,255,.82)}
+ #herotitle{font-size:1.35rem}
+ .hero-btn{background:#fff;color:#1a0b3a}
+ .hero .ib{background:rgba(255,255,255,.2);color:#fff}
+ .hcard.round{width:72px}
+ .hcard.round .art{width:62px;height:62px;margin:0 auto 6px;font-size:1.4rem;border:2px solid rgba(255,255,255,.28)}
+ .hcard.round b{font-size:.78rem}
+ .hcard.round small{display:none}
+ .nav{background:color-mix(in srgb,var(--s2) 88%,transparent);border:1px solid var(--line)}
+ .nav .on{background:var(--g);color:#fff}
+ dialog,.menu,#selbar,#pstat{background:var(--solid);border:1px solid var(--line)}
+ select option{background:var(--solid);color:var(--ink)}
+ #np:not(.ex){background:var(--s2);border:1px solid var(--line);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);box-shadow:0 8px 28px rgba(0,0,0,.35)}
  #np:not(.ex) #album,#np:not(.ex) .np-seek,#np:not(.ex) #prev,#np:not(.ex) #back10,#np:not(.ex) #fwd10,#np:not(.ex) #shuf,#np:not(.ex) #devbtn{display:none}
  #np:not(.ex) .fab{width:42px;height:42px}
- #np.ex{inset:0;max-width:none;border-radius:0;flex-direction:column;justify-content:center;gap:18px;padding:20px;z-index:50;box-shadow:none;background:linear-gradient(180deg,color-mix(in srgb,var(--c,#9a3fe0) 40%,var(--bg)),var(--bg) 72%)}
- #np.ex #prog{display:none}
- #np.ex .np-main{flex:0 0 auto;flex-direction:column;width:100%;text-align:center}
- #np.ex .cover{width:min(70vw,36vh);height:min(70vw,36vh);border-radius:28px}
- #np.ex #title{font-size:1.4rem;font-weight:700}
- #np.ex .np-mid{width:100%;gap:14px}
- #np.ex .np-ctl{gap:6px}
- #np.ex .fab{width:64px;height:64px}
- #np.ex #npx{display:grid;position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px}
- #np.ex #pstat,#np.ex #unblock{position:static;margin:0}
+ /* full-screen player: big artwork, glass card with the controls at the bottom */
+ #np.ex{inset:0;max-width:none;margin:0;border-radius:0;padding:0;z-index:50;display:block;overflow:hidden;isolation:isolate;box-shadow:none;border:0;background:#0d0620;-webkit-backdrop-filter:none;backdrop-filter:none}
+ :root[data-theme="light"] #np.ex{background:#e9defb}
+ #np.ex::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(to bottom,rgba(8,3,22,.4) 0%,rgba(8,3,22,0) 30%,rgba(8,3,22,.62) 100%)}
+ #np.ex .np-main{position:absolute;inset:0;display:block;padding:0;z-index:0;pointer-events:none}
+ #np.ex .cover{position:absolute;inset:0;width:100%;height:100%;border-radius:0}
+ #np.ex .np-text,#np.ex #prog{display:none}
+ #np.ex #npx{display:grid;position:absolute;z-index:3;top:calc(12px + env(safe-area-inset-top));left:12px;background:rgba(255,255,255,.2);color:#fff;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+ #np.ex #pstat,#np.ex #unblock{position:absolute;z-index:3;top:calc(16px + env(safe-area-inset-top));left:62px;right:12px;bottom:auto;margin:0;width:auto}
+ #np.ex .np-mid{position:absolute;z-index:2;left:14px;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));align-items:stretch;gap:10px;padding:16px 16px 12px;border-radius:28px;background:rgba(24,12,52,.52);border:1px solid rgba(255,255,255,.16);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);color:#f6f0ff}
+ #np.ex .np-head{display:block;order:0}
+ #np.ex .np-head span,#np.ex .np-head small{display:block}
+ #np.ex #title2{font-size:1.2rem;font-weight:700}
+ #np.ex .np-head small{color:rgba(255,255,255,.76)}
+ #np.ex .np-seek{order:1;display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;width:100%}
+ #np.ex .np-seek input{grid-column:1/-1;grid-row:1}
+ #np.ex .np-seek small{grid-row:2;color:rgba(255,255,255,.76);min-width:0;font-size:.78rem}
+ #np.ex #cur{text-align:left}
+ #np.ex #dur{text-align:right}
+ #np.ex .np-ctl{order:2;display:grid;grid-template-columns:repeat(5,1fr);justify-items:center;align-items:center;gap:2px 0}
+ #np.ex .np-ctl .ib{color:#fff}
+ #np.ex #prev{grid-row:1;grid-column:1}
+ #np.ex #back10{grid-row:1;grid-column:2}
+ #np.ex .fab{grid-row:1;grid-column:3;width:60px;height:60px;background:#fff;color:#1a0b3a}
+ #np.ex #fwd10{grid-row:1;grid-column:4}
+ #np.ex #next{grid-row:1;grid-column:5}
+ #np.ex #devbtn{grid-row:2;grid-column:1}
+ #np.ex #shuf{grid-row:2;grid-column:5}
+ #np.ex #shuf.on{color:var(--acc)}
+ #np.ex input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;margin:12px 0 6px;background:linear-gradient(to right,#ff5c9d var(--p,0%),rgba(255,255,255,.35) var(--p,0%))}
+ #np.ex input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;border:3px solid #fff;background:conic-gradient(#ff5c9d,#8b5cf6,#2dd4bf,#ff5c9d)}
+ #np.ex input[type=range]::-moz-range-track{background:transparent}
+ #np.ex input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;border:3px solid #fff;background:#ff5c9d}
 }
+
 /* ---------- desktop dashboard ---------- */
 @media (min-width:900px){
  :root{--sidew:224px}
@@ -311,6 +375,7 @@ dialog h3{font-size:1rem;margin:14px 0 6px}
 <div id="homebox"></div>
 </section>
 <section id="pglib" hidden>
+<div class="libhead" id="libhead"><h1 class="pg" id="libtitle"></h1><small id="libsub"></small></div>
 <div class="searchrow"><input class="field" type="search" id="q" placeholder="Search songs, artists and albums" aria-label="Search songs, artists and albums"><button class="pill" id="selbtn" hidden>Select</button></div>
 <div class="chips">
 <button class="chip on" data-t="all">Songs</button>
@@ -360,6 +425,7 @@ dialog h3{font-size:1rem;margin:14px 0 6px}
 <small id="pstat" hidden></small><button class="pill go" id="unblock" hidden>Tap to start audio</button>
 <button class="np-main" id="npmain" aria-label="Open player"><span class="cover" id="art"></span><span class="np-text"><span id="title"></span><small id="artist"></small><small id="album" hidden></small></span></button>
 <div class="np-mid">
+<div class="np-head"><span id="title2"></span><small id="artist2"></small><small id="album2" hidden></small></div>
 <div class="np-ctl">
 <button class="ib" id="shuf" aria-label="Shuffle" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M10.59 9.17 5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg></button>
 <button class="ib" id="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
@@ -402,7 +468,10 @@ dialog h3{font-size:1rem;margin:14px 0 6px}
 <div id="pin" hidden>
 <p>Code <b id="pcodeshow" style="font-size:2rem;letter-spacing:.2em"></b></p><small id="pwho"></small>
 <button class="pill" id="pshare" style="margin-top:8px">Copy invite link</button>
-<h3>Play on (only one phone plays)</h3><small>Anyone in the party can switch it. Other phones act as remotes.</small><div id="pdevs"></div>
+<h3>Play on</h3>
+<div class="seg"><button class="pill on" id="pmall">All devices</button><button class="pill" id="pmone">One device</button></div>
+<small id="pmodehint"></small>
+<div id="pdevsbox" hidden><small>Choose which phone plays:</small><div id="pdevs"></div></div>
 <div id="pspkrow" hidden><button class="pill" id="pspk">Choose speaker or headphones</button><select id="pspksel" class="chip" hidden aria-label="Audio output"></select></div>
 <h3>Up next</h3><div id="pqueue"></div>
 <button class="pill go" id="pleave">Leave party</button>

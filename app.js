@@ -6,7 +6,7 @@ let page='home',tab='all',open=null,oa=null,oal=null,signup=false;
 let qmode='auto',slow=false,level='high',timer,stalled=false;
 let shuffleOn=false,shufSeen=new Set(),shufKey='',hist=[],ctxList=[],selMode=false,sel=new Set(),scrubbing=false,lastSk=null,popEl=null;
 let pst=null,ep='api/party/',off=0,blocked=false,lastSeek=0,busy=false,pm,unlocked=false,lastSong=null,offOk=false,minRtt=Infinity,fresh=false,warmed='';
-let myDevs=[],lastIdle=0,loopOn=false,upKey='',railKey='',songsVer=0,rtab='lists',pollCtl=null,pollN=7,idleSig='',actBusy=0,sharing=false;
+let nowBtns=new Set(),myDevs=[],lastIdle=0,loopOn=false,upKey='',railKey='',songsVer=0,rtab='lists',pollCtl=null,pollN=7,idleSig='',actBusy=0,sharing=false;
 const hue=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h};
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const dispName=()=>fn||cap(me);
@@ -160,6 +160,7 @@ function card(text,sub,color,initial,round,fn){
   marq(c.querySelector('b'),text);c.querySelector('small').textContent=sub;return c;
 }
 function drawHome(){
+  nowBtns=new Set();
   $('hi').textContent='Hi, '+dispName();drawHero();
   const box=$('homebox');box.textContent='';
   const pl=document.createElement('div');pl.className='hrow';
@@ -172,7 +173,7 @@ function drawHome(){
   if(!ar.children.length){ar.className='empty';ar.textContent='No artists yet.'}
   const aw=document.createElement('div');aw.append(ar);
   if(names.length>lim)aw.append(btn('Browse all '+names.length+' artists','pill more',()=>{selectTab('artists');go('lib')}));
-  const rec=lib.recent.map(byId).filter(Boolean).slice(0,8),rw=document.createElement('div');rw.className='songs';
+  const rec=lib.recent.map(byId).filter(Boolean).slice(0,8),rw=document.createElement('div');rw.className='songs glass';
   rec.forEach(s=>rw.append(songRow(s,rec.map(x=>x.id))));
   if(!rec.length){rw.className='empty';rw.textContent='Songs you play show up here.'}
   box.append(sec('Personal playlists','lists',pl),sec('Artists','artists',aw),sec('Recently played','recent',rw));
@@ -203,7 +204,7 @@ function songRow(s,ctx,plName){
     row.append(m);return row;
   }
   const on=lib.liked.includes(s.id);
-  row.append(m,
+  row.append(m,...(cur&&cur.id==s.id?[nowBtn()]:[]),
     btn(on?'♥':'♡','heart ib',()=>{lib.liked=on?lib.liked.filter(x=>x!=s.id):[...lib.liked,s.id];persist();redraw()},(on?'Unlike ':'Like ')+s.t),
     plName?btn('✕','ico ib',()=>{lib.playlists[plName]=lib.playlists[plName].filter(x=>x!=s.id);persist();redraw()},'Remove '+s.t+' from playlist')
       :btn('＋','ico ib',()=>addDialog(s),'Add '+s.t+' to a playlist'));
@@ -212,7 +213,8 @@ function songRow(s,ctx,plName){
 }
 const redraw=()=>{page=='home'?drawHome():draw();renderRail()};
 function draw(){
-  const box=$('list');box.textContent='';renderCrumb();
+  nowBtns=new Set();
+  const box=$('list');box.textContent='';renderCrumb();renderLibHead();
   const songView=!((tab=='lists'&&!open)||(tab=='artists'&&!oa)||(tab=='albums'&&!oal));
   $('selbtn').hidden=!songView;if(!songView&&selMode)exitSel();
   if(tab=='lists'&&!open)drawLists(box);
@@ -227,7 +229,7 @@ function draw(){
       if(tab=='lists')h.append(dots(open));
       box.append(h);
     }
-    const l=shown(),ctx=l.map(x=>x.id),wrap=document.createElement('div');wrap.className='songs';
+    const l=shown(),ctx=l.map(x=>x.id),wrap=document.createElement('div');wrap.className='songs glass';
     const group=tab=='all'&&!$('q').value;let last=null;
     l.forEach(s=>{if(group&&s.as[0]!=last){last=s.as[0];const g=document.createElement('div');g.className='grp';g.textContent=last;wrap.append(g)}wrap.append(songRow(s,ctx,tab=='lists'?open:null))});
     box.append(wrap);
@@ -235,6 +237,13 @@ function draw(){
       p.textContent=$('q').value?'No songs match your search.':tab=='liked'?'Tap a heart to save songs here.':tab=='recent'?'Songs you play show up here.':sub?'Nothing here yet.':'No songs yet. Add music files to the Music folder, then reload.';box.append(p)}
   }
   fitMq(box);
+}
+function renderLibHead(){  // big title + one-line summary at the top of the Library (phone)
+  const sub=tab=='lists'?open:tab=='artists'?oa:tab=='albums'?oal:null;
+  $('libhead').hidden=!!sub;if(sub)return;
+  const artists=new Set(songs.flatMap(x=>x.as)).size,albums=new Set(songs.filter(x=>x.al).map(x=>x.al)).size;
+  const t={all:['Songs',songs.length+' songs · '+artists+' artists'],artists:['Artists',artists+' artists'],albums:['Albums',albums+' albums'],recent:['Recently played',lib.recent.length+' songs'],liked:['Liked songs',lib.liked.length+' songs'],lists:['Playlists',Object.keys(lib.playlists).length+' playlists']}[tab];
+  $('libtitle').textContent=t[0];$('libsub').textContent=t[1];
 }
 function drawGroups(box,kind){  // artists or albums
   const q=$('q').value.toLowerCase(),map={};
@@ -257,7 +266,7 @@ function drawLists(box){
   const f=document.createElement('div');f.className='row';
   const i=document.createElement('input');i.className='field';i.maxLength=40;i.placeholder='New playlist name';i.style.margin=0;
   f.append(i,btn('Create','pill',()=>make(i.value)));box.append(f);
-  const wrap=document.createElement('div');wrap.className='songs';
+  const wrap=document.createElement('div');wrap.className='songs glass';
   Object.entries(lib.playlists).forEach(([n,ids])=>{
     const row=document.createElement('div');row.className='row';
     const m=btn('','main',()=>{open=n;draw()});
@@ -449,11 +458,14 @@ $('uclose').onclick=()=>$('udlg').close();
 
 /* playback */
 const au=$('au'),fmt=t=>isFinite(t)?Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'):'0:00';
-function setPlay(on){$('play').innerHTML=on?ICON.pause:ICON.play;$('play').setAttribute('aria-label',on?'Pause':'Play')}
+function paintNow(b){const on=playingNow();b.innerHTML=on?ICON.pause:ICON.play;b.setAttribute('aria-label',on?'Pause this song':'Play this song')}
+function nowBtn(){const b=btn('','nowbtn',e=>{e.stopPropagation();playPause()});nowBtns.add(b);paintNow(b);return b}
+const durText=(pos,dur)=>isFinite(dur)&&dur>0?(phone()?'-'+fmt(Math.max(0,dur-pos)):fmt(dur)):'0:00';  // phones show the time left
+function setPlay(on){nowBtns.forEach(paintNow);$('play').innerHTML=on?ICON.pause:ICON.play;$('play').setAttribute('aria-label',on?'Pause':'Play')}
 function pickLevel(){const n=navigator.connection;return qmode!='auto'?qmode:(slow||(n&&(n.saveData||n.downlink<1.5)))?'low':'high'}
 function source(s){clearTimeout(timer);level=pickLevel();return s.url+(level=='low'?'?q=low':'')}
 function reload(){
-  if(!cur||(pst&&pst.player!=myKey()))return;
+  if(!cur||(pst&&!isPlayer(pst)))return;
   const at=au.currentTime,go=!au.paused;
   au.src=source(cur);
   au.addEventListener('loadedmetadata',()=>{au.currentTime=at},{once:true});
@@ -462,6 +474,7 @@ function reload(){
 function showNow(s){
   if(showNow.id==s.id&&!$('np').hidden)return;showNow.id=s.id;
   $('np').hidden=false;marq($('title'),s.t);marq($('artist'),s.a);marq($('album'),s.al);$('album').hidden=!s.al;
+  marq($('title2'),s.t);marq($('artist2'),s.a);marq($('album2'),s.al);$('album2').hidden=!s.al;
   $('art').style.setProperty('--c',s.c);$('np').style.setProperty('--c',s.c);fitMq($('np'));
   if(typeof MediaMetadata!='undefined'&&'mediaSession' in navigator){try{navigator.mediaSession.metadata=new MediaMetadata({title:s.t,artist:s.a,album:s.al||'Groovy'})}catch(e){}}
 }
@@ -473,6 +486,7 @@ function load(s,go){
 const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const pool=()=>ctxList.length?ctxList:songs.map(x=>x.id);
 function pick(s,ctx){
+  if(cur&&cur.id==s.id&&!au.ended)return playPause();  // tapping the song that is already loaded pauses or resumes it
   ctxList=ctx&&ctx.length?ctx:songs.map(x=>x.id);
   if(pst)return act({act:'set',id:s.id,list:pst.shuffle?ctxList:undefined});
   const key=ctxList.join(',');if(key!=shufKey){shufKey=key;shufSeen=new Set()}  // a different list starts a new shuffle round
@@ -520,16 +534,17 @@ $('back10').onclick=()=>pst?skipBy(-10):(au.currentTime=Math.max(0,au.currentTim
 $('fwd10').onclick=()=>pst?skipBy(10):(au.currentTime=Math.min(au.duration||0,au.currentTime+10));
 au.onplay=au.onpause=()=>{setPlay(pst?pst.playing:!au.paused);renderRail()};
 au.onended=()=>{
-  if(pst){if(pst.player==myKey()&&cur&&!fresh)act({act:'ended',sid:cur.id});return}
+  if((au.getAttribute('src')||'').startsWith('data:'))return;  // the silent "unlock" clip is not a song
+  if(pst){if(isPlayer(pst)&&cur&&!fresh)act({act:'ended',sid:cur.id});return}
   if(!stalled)slow=false;stalled=false;step(1);
 };
-au.onerror=()=>{fresh=false;if(pst&&pst.player==myKey())cur=null};
+au.onerror=()=>{fresh=false;if(pst&&isPlayer(pst))cur=null};
 au.onwaiting=()=>{clearTimeout(timer);if(qmode=='auto'&&level=='high'&&!au.seeking)timer=setTimeout(()=>{slow=stalled=true;reload()},3000)};
 au.onplaying=()=>clearTimeout(timer);
 au.addEventListener('pause',()=>clearTimeout(timer));
 au.ontimeupdate=au.onloadedmetadata=()=>{
   if(scrubbing)return;
-  $('cur').textContent=fmt(au.currentTime);$('dur').textContent=fmt(au.duration);
+  $('cur').textContent=fmt(au.currentTime);$('dur').textContent=durText(au.currentTime,au.duration);
   const p=au.currentTime/au.duration*1000||0;$('seek').style.setProperty('--p',p/10+'%');$('seek').value=p;$('prog').firstElementChild.style.width=p/10+'%';
 };
 // While you drag the bar we only move the bar and the clock; the song jumps once, when you let go.
@@ -537,7 +552,7 @@ au.ontimeupdate=au.onloadedmetadata=()=>{
 const trackLen=()=>pst?(pst.dur||au.duration):au.duration;
 $('seek').oninput=e=>{
   const d=trackLen();if(!d)return;
-  scrubbing=true;$('cur').textContent=fmt(e.target.value/1000*d);$('seek').style.setProperty('--p',e.target.value/10+'%');
+  scrubbing=true;$('cur').textContent=fmt(e.target.value/1000*d);$('dur').textContent=durText(e.target.value/1000*d,d);$('seek').style.setProperty('--p',e.target.value/10+'%');
 };
 $('seek').onchange=e=>{
   scrubbing=false;
@@ -547,13 +562,13 @@ $('seek').onchange=e=>{
   seekTo(t);
 };
 function seekTo(t){  // on the playing phone the jump is immediate; the server tells everyone else
-  if(pst.player==myKey()){au.currentTime=t;lastSeek=Date.now()}
+  if(isPlayer(pst)){au.currentTime=t;lastSeek=Date.now()}
   pst.pos=t;pst.ts=(Date.now()+off)/1000;
   act({act:'seek',pos:t});
 }
 function skipBy(by){
   const d=pst.dur||au.duration||1e9,t=Math.max(0,Math.min(wantNow()+by,d-0.2));
-  if(pst.player==myKey()){au.currentTime=t;lastSeek=Date.now()}
+  if(isPlayer(pst)){au.currentTime=t;lastSeek=Date.now()}
   pst.pos=t;pst.ts=(Date.now()+off)/1000;
   act({act:'skip',by});
 }
@@ -652,14 +667,16 @@ const dev=(()=>{let d='';try{d=localStorage.getItem('dev')||''}catch(e){}
 const ua=navigator.userAgent;
 const devName=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?(/Mobile/.test(ua)?'Android phone':'Android tablet'):/Windows/.test(ua)?'Windows PC':/Mac/.test(ua)?'Mac':/Linux/.test(ua)?'Linux PC':'Browser';
 const myKey=()=>me+':'+dev;
+const isPlayer=st=>!!st&&(st.mode=='all'||st.player==myKey());  // all-devices mode: every phone plays
 const wantNow=()=>pst.pos+(pst.playing?(Date.now()+off)/1000-pst.ts:0);
 const songTitle=id=>(byId(id)||{}).t||'Unknown song';
 const act=a=>psync(a);
 const dmsg=t=>{$('pmsg').textContent=t||''};
 const devLabel=d=>(d.user==me?'Your ':d.user+"'s ")+d.name;
 function pmsg(t){const el=$('pstat');el.hidden=false;el.textContent=t;clearTimeout(pm);pm=setTimeout(renderStat,4000)}
-function unlock(){  // lets this browser start audio later without another tap
-  if(unlocked)return;unlocked=true;cur=null;
+function unlock(){  // lets this browser (iPhones especially) start audio later without another tap
+  if(unlocked||au.getAttribute('src'))return;  // never interrupt a song that is loaded or playing
+  unlocked=true;
   au.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
   au.play().catch(()=>{});
 }
@@ -682,6 +699,9 @@ async function idle(wait){  // not in a party or remote session: report this dev
     const r=await api('api/session/sync','POST',body,ctl.signal);
     if(pst)return;
     idleSig=r.sig;myDevs=r.devices;
+    if(r.party){
+      try{const st=await api('api/party/sync','POST',{dev,name:devName,low:pickLevel()=='low'});off=st.now*1000-Date.now();beginState(st,'api/party/');return}catch(e){}
+    }
     if(r.session){off=r.now*1000-(t0+Date.now())/2;beginState(r.session,'api/session/')}
     else await shareNow();  // share what is playing so other devices can see and control it
     if($('ddlg').open)renderDevices();
@@ -696,7 +716,7 @@ async function psync(a,wait){
   const body={dev,name:devName,low:pickLevel()=='low'};
   if(a){body.do=a;actBusy++}
   if(wait&&pst&&pst.sig){body.wait=4;body.sig=pst.sig}
-  if(pst&&cur&&pst.player==myKey()&&cur.id==pst.song&&isFinite(au.duration)){body.sid=cur.id;body.dur=au.duration}
+  if(pst&&cur&&isPlayer(pst)&&cur.id==pst.song&&isFinite(au.duration)){body.sid=cur.id;body.dur=au.duration}
   const t0=Date.now(),was=ep,ctl=a?null:(pollCtl=new AbortController());
   try{
     const r=await api(ep+'sync','POST',body,ctl&&ctl.signal);
@@ -747,11 +767,11 @@ function apply(st){
 function syncAudio(){  // makes THIS device's audio match the shared state (runs on every update and once a second)
   const st=pst;if(!st)return;
   const s=byId(st.song);if(!s)return;
-  if(st.player!=myKey()){
+  if(!isPlayer(st)){
     fresh=false;
     if(au.getAttribute('src')){au.pause();au.removeAttribute('src');au.load()}
     cur=s;const w=Math.min(wantNow(),st.dur||1e9);
-    $('cur').textContent=fmt(w);$('dur').textContent=fmt(st.dur||0);
+    $('cur').textContent=fmt(w);$('dur').textContent=durText(w,st.dur||0);
     if(!scrubbing){const p=st.dur?w/st.dur*1000:0;$('seek').style.setProperty('--p',p/10+'%');$('seek').value=p;$('prog').firstElementChild.style.width=p/10+'%'}
     return;
   }
@@ -762,7 +782,7 @@ function syncAudio(){  // makes THIS device's audio match the shared state (runs
     cur=s;fresh=true;au.src=source(s);
     // start playing only AFTER jumping to the right spot, so the opening seconds never repeat
     au.addEventListener('loadedmetadata',()=>{
-      fresh=false;if(!pst||pst.player!=myKey())return;
+      fresh=false;if(!pst||!isPlayer(pst))return;
       au.currentTime=Math.max(0,wantNow());au.playbackRate=1;
       if(pst.playing)au.play().then(()=>{if(blocked){blocked=false;renderStat()}},()=>{blocked=true;renderStat()});
     },{once:true});
@@ -778,9 +798,15 @@ function syncAudio(){  // makes THIS device's audio match the shared state (runs
   if(st.playing&&au.paused&&!au.ended)au.play().then(()=>{if(blocked){blocked=false;renderStat()}},()=>{blocked=true;renderStat()});
   else if(!st.playing&&!au.paused)au.pause();
 }
+function setMode(m){  // party: every phone plays ('all') or only the chosen one ('one')
+  if(!pst||pst.solo||pst.mode==m)return;
+  pst.mode=m;renderParty();syncAudio();act({act:'mode',value:m});
+}
+$('pmall').onclick=()=>setMode('all');
+$('pmone').onclick=()=>setMode('one');
 function switchTo(id){  // happens on screen right away; the server confirms a moment later
   if(!pst)return;
-  pst.player=id;renderParty();syncAudio();
+  pst.player=id;if(!pst.solo)pst.mode='one';renderParty();syncAudio();
   act({act:'device',dev:id});
 }
 function renderStat(){
@@ -792,9 +818,10 @@ function renderStat(){
     el.textContent='Playing on '+(d?devLabel(d):'another device');
   }else{
     el.hidden=false;
-    el.textContent='Party '+pst.code+' · '+pst.members.length+' listening · playing on '+(d?devLabel(d):'?')+(pst.player==myKey()?' (this phone)':'');
+    const where=pst.mode=='all'?'all devices':(d?devLabel(d):'?')+(pst.player==myKey()?' (this phone)':'');
+    el.textContent='Party '+pst.code+' · '+pst.members.length+' listening · playing on '+where;
   }
-  $('unblock').hidden=!(blocked&&pst.player==myKey());
+  $('unblock').hidden=!(blocked&&isPlayer(pst));
 }
 function renderParty(){
   renderStat();renderShuf();renderUpNext();
@@ -809,6 +836,9 @@ function renderParty(){
   $('pcodeshow').textContent=pst.code;
   $('pwho').textContent='Host: '+pst.host+' · Here: '+pst.members.join(', ');
   $('pend').hidden=pst.host!=me;
+  $('pmall').classList.toggle('on',pst.mode=='all');$('pmone').classList.toggle('on',pst.mode!='all');
+  $('pdevsbox').hidden=pst.mode=='all';
+  $('pmodehint').textContent=pst.mode=='all'?'Every phone in the party plays the song, in sync.':'Only the chosen phone plays. The other phones are remote controls.';
   const box=$('pdevs');box.textContent='';
   const dup=d=>pst.devices.filter(x=>devLabel(x)==devLabel(d)).length>1;
   pst.devices.forEach(d=>{
@@ -824,10 +854,14 @@ function renderParty(){
 /* "Play on" device picker (works alone, in a session and in a party) */
 function renderDevices(){
   const box=$('ddev');box.textContent='';
-  const list=pst?pst.devices:myDevs,player=pst?pst.player:myKey();
+  const list=pst?pst.devices:myDevs,player=pst?pst.player:myKey(),all=!!pst&&!pst.solo&&pst.mode=='all';
   const dup=d=>list.filter(x=>devLabel(x)==devLabel(d)).length>1;
+  if(pst&&!pst.solo){
+    const a=btn((all?'● ':'○ ')+'All devices in the party','pill',()=>{setMode('all');$('ddlg').close()});
+    a.style.cssText='width:100%;margin-bottom:6px;justify-content:flex-start';box.append(a);
+  }
   list.forEach(d=>{
-    const b=btn((d.id==player?'● ':'○ ')+devLabel(d)+(dup(d)?' ·'+d.id.slice(-3):'')+(d.id==myKey()?' (this device)':''),'pill',()=>chooseDevice(d.id));
+    const b=btn((d.id==player&&!all?'● ':'○ ')+devLabel(d)+(dup(d)?' ·'+d.id.slice(-3):'')+(d.id==myKey()?' (this device)':''),'pill',()=>chooseDevice(d.id));
     b.style.cssText='width:100%;margin-bottom:6px;justify-content:flex-start';box.append(b);
   });
   if(!list.length)box.textContent='No devices online yet.';
@@ -856,7 +890,14 @@ $('dstop').onclick=async()=>{try{await api('api/session/end','POST',{dev,name:de
 /* party dialog */
 $('party').onclick=()=>{dmsg('');$('pdlg').showModal();renderParty()};
 $('pclose').onclick=()=>$('pdlg').close();
-$('pstart').onclick=async()=>{unlock();try{const st=await api('api/party/create','POST',{dev,name:devName});off=st.now*1000-Date.now();beginState(st,'api/party/')}catch(e){dmsg(e.message)}};
+$('pstart').onclick=async()=>{
+  unlock();
+  const song=pst?pst.song:cur&&cur.id,playing=pst?pst.playing:!!cur&&!au.paused,pos=pst?(pst.song?wantNow():0):au.currentTime||0;
+  try{  // the party starts with the song you are listening to, at the same spot
+    const st=await api('api/party/create','POST',{dev,name:devName,song,pos,playing,mode:'all',low:pickLevel()=='low'});
+    off=st.now*1000-Date.now();beginState(st,'api/party/');
+  }catch(e){dmsg(e.message)}
+};
 $('pjoin').onclick=async()=>{unlock();try{const st=await api('api/party/join','POST',{dev,name:devName,code:$('pcode').value});off=st.now*1000-Date.now();beginState(st,'api/party/');history.replaceState(null,'',location.pathname)}catch(e){dmsg(e.message)}};
 $('pleave').onclick=async()=>{try{await api('api/party/leave','POST',{dev,name:devName})}catch(e){}partyGone('You left the party');$('pdlg').close()};
 $('pend').onclick=async()=>{if(confirm('End the party for everyone?')){try{await api('api/party/end','POST',{dev,name:devName})}catch(e){}partyGone('Party ended');$('pdlg').close()}};
