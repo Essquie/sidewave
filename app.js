@@ -7,6 +7,17 @@ let qmode='auto',slow=false,level='high',timer,stalled=false;
 let shuffleOn=false,shufSeen=new Set(),shufKey='',hist=[],ctxList=[],selMode=false,sel=new Set(),scrubbing=false,lastSk=null,popEl=null;
 let pst=null,ep='api/party/',off=0,blocked=false,lastSeek=0,busy=false,pm,unlocked=false,lastSong=null,offOk=false,minRtt=Infinity,fresh=false,warmed='';
 let nowBtns=new Set(),myDevs=[],lastIdle=0,loopOn=false,upKey='',railKey='',songsVer=0,rtab='lists',pollCtl=null,pollN=7,idleSig='',actBusy=0,sharing=false;
+const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let enterAnim=false,rowN=0,popId=null,closingNp=false;
+if(typeof HTMLDialogElement!='undefined'&&!reduced){   // dialogs slide away instead of vanishing
+  const show=HTMLDialogElement.prototype.showModal,shut=HTMLDialogElement.prototype.close;
+  HTMLDialogElement.prototype.showModal=function(){clearTimeout(this._ct);this.classList.remove('closing');if(!this.open)show.call(this)};
+  HTMLDialogElement.prototype.close=function(v){
+    if(!this.open||this.classList.contains('closing'))return;
+    this.classList.add('closing');clearTimeout(this._ct);
+    this._ct=setTimeout(()=>{this.classList.remove('closing');shut.call(this,v)},210);
+  };
+}
 const hue=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h};
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const dispName=()=>fn||cap(me);
@@ -110,13 +121,13 @@ $('back').onclick=()=>{
 };
 
 function go(p){
-  page=p;exitSel();
+  page=p;exitSel();enterAnim=true;
   ['home','lib','profile','users'].forEach(x=>$('pg'+x).hidden=x!=p);
-  setNav();closeNp();scrollTo(0,0);
+  setNav();closeNp(false,true);scrollTo(0,0);
   if(p=='home')drawHome();else if(p=='lib')draw();else if(p=='profile')fillProfile();else if(p=='users')loadUsers();
   renderRail();
 }
-function selectTab(t){exitSel();tab=t;open=oa=oal=null}
+function selectTab(t){enterAnim=true;exitSel();tab=t;open=oa=oal=null}
 document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{selectTab(b.dataset.t);setNav();draw()});
 $('nhome').onclick=()=>go('home');
 $('nlib').onclick=()=>{selectTab('all');go('lib')};
@@ -155,12 +166,13 @@ function sec(title,key,node){
 }
 function card(text,sub,color,initial,round,fn){
   const c=btn('','hcard'+(round?' round':''),fn);
+  if(enterAnim&&rowN<14){c.classList.add('enter');c.style.setProperty('--i',rowN)}rowN++;
   c.innerHTML='<span class="art"></span><b></b><small></small>';
   const a=c.querySelector('.art');a.style.setProperty('--c',color);if(initial)a.dataset.i=initial;
   marq(c.querySelector('b'),text);c.querySelector('small').textContent=sub;return c;
 }
 function drawHome(){
-  nowBtns=new Set();
+  nowBtns=new Set();rowN=0;
   $('hi').textContent='Hi, '+dispName();drawHero();
   const box=$('homebox');box.textContent='';
   const pl=document.createElement('div');pl.className='hrow';
@@ -177,7 +189,7 @@ function drawHome(){
   rec.forEach(s=>rw.append(songRow(s,rec.map(x=>x.id))));
   if(!rec.length){rw.className='empty';rw.textContent='Songs you play show up here.'}
   box.append(sec('Personal playlists','lists',pl),sec('Artists','artists',aw),sec('Recently played','recent',rw));
-  fitMq(box);
+  fitMq(box);enterAnim=false;
 }
 
 /* library */
@@ -189,6 +201,7 @@ function shown(){
 }
 function songRow(s,ctx,plName){
   const row=document.createElement('div');row.className='row';
+  if(enterAnim&&rowN<14){row.classList.add('enter');row.style.setProperty('--i',rowN)}rowN++;  // rows glide in after you open a page
   const m=btn('','main',()=>{
     if(!selMode)return pick(s,ctx);
     toggleSel(s.id);const on=sel.has(s.id),k=m.querySelector('.chk');
@@ -205,15 +218,15 @@ function songRow(s,ctx,plName){
   }
   const on=lib.liked.includes(s.id);
   row.append(m,...(cur&&cur.id==s.id?[nowBtn()]:[]),
-    btn(on?'♥':'♡','heart ib',()=>{lib.liked=on?lib.liked.filter(x=>x!=s.id):[...lib.liked,s.id];persist();redraw()},(on?'Unlike ':'Like ')+s.t),
+    btn(on?'♥':'♡','heart ib'+(popId==s.id?' pop':''),()=>{popId=on?null:s.id;lib.liked=on?lib.liked.filter(x=>x!=s.id):[...lib.liked,s.id];persist();redraw()},(on?'Unlike ':'Like ')+s.t),
     plName?btn('✕','ico ib',()=>{lib.playlists[plName]=lib.playlists[plName].filter(x=>x!=s.id);persist();redraw()},'Remove '+s.t+' from playlist')
       :btn('＋','ico ib',()=>addDialog(s),'Add '+s.t+' to a playlist'));
   if(admin)row.append(btn('✎','ico ib',()=>editSong(s),'Edit '+s.t));
   return row;
 }
-const redraw=()=>{page=='home'?drawHome():draw();renderRail()};
+const redraw=()=>{page=='home'?drawHome():draw();renderRail();popId=null};
 function draw(){
-  nowBtns=new Set();
+  nowBtns=new Set();rowN=0;
   const box=$('list');box.textContent='';renderCrumb();renderLibHead();
   const songView=!((tab=='lists'&&!open)||(tab=='artists'&&!oa)||(tab=='albums'&&!oal));
   $('selbtn').hidden=!songView;if(!songView&&selMode)exitSel();
@@ -236,7 +249,7 @@ function draw(){
     if(!l.length){const p=document.createElement('p');p.className='empty';
       p.textContent=$('q').value?'No songs match your search.':tab=='liked'?'Tap a heart to save songs here.':tab=='recent'?'Songs you play show up here.':sub?'Nothing here yet.':'No songs yet. Add music files to the Music folder, then reload.';box.append(p)}
   }
-  fitMq(box);
+  fitMq(box);enterAnim=false;
 }
 function renderLibHead(){  // big title + one-line summary at the top of the Library (phone)
   const sub=tab=='lists'?open:tab=='artists'?oa:tab=='albums'?oal:null;
@@ -461,7 +474,8 @@ const au=$('au'),fmt=t=>isFinite(t)?Math.floor(t/60)+':'+String(Math.floor(t%60)
 function paintNow(b){const on=playingNow();b.innerHTML=on?ICON.pause:ICON.play;b.setAttribute('aria-label',on?'Pause this song':'Play this song')}
 function nowBtn(){const b=btn('','nowbtn',e=>{e.stopPropagation();playPause()});nowBtns.add(b);paintNow(b);return b}
 const durText=(pos,dur)=>isFinite(dur)&&dur>0?(phone()?'-'+fmt(Math.max(0,dur-pos)):fmt(dur)):'0:00';  // phones show the time left
-function setPlay(on){nowBtns.forEach(paintNow);$('play').innerHTML=on?ICON.pause:ICON.play;$('play').setAttribute('aria-label',on?'Pause':'Play')}
+const setP=v=>{$('seekwrap').style.setProperty('--p',v);$('seek').style.setProperty('--p',v)};
+function setPlay(on){$('np').classList.toggle('is-playing',!!on);nowBtns.forEach(paintNow);$('play').innerHTML=on?ICON.pause:ICON.play;$('play').setAttribute('aria-label',on?'Pause':'Play')}
 function pickLevel(){const n=navigator.connection;return qmode!='auto'?qmode:(slow||(n&&(n.saveData||n.downlink<1.5)))?'low':'high'}
 function source(s){clearTimeout(timer);level=pickLevel();return s.url+(level=='low'?'?q=low':'')}
 function reload(){
@@ -545,17 +559,17 @@ au.addEventListener('pause',()=>clearTimeout(timer));
 au.ontimeupdate=au.onloadedmetadata=()=>{
   if(scrubbing)return;
   $('cur').textContent=fmt(au.currentTime);$('dur').textContent=durText(au.currentTime,au.duration);
-  const p=au.currentTime/au.duration*1000||0;$('seek').style.setProperty('--p',p/10+'%');$('seek').value=p;$('prog').firstElementChild.style.width=p/10+'%';
+  const p=au.currentTime/au.duration*1000||0;setP(p/10+'%');$('seek').value=p;$('prog').firstElementChild.style.width=p/10+'%';
 };
 // While you drag the bar we only move the bar and the clock; the song jumps once, when you let go.
 // (Seeking on every tiny movement used to start dozens of downloads, which made it slow.)
 const trackLen=()=>pst?(pst.dur||au.duration):au.duration;
 $('seek').oninput=e=>{
   const d=trackLen();if(!d)return;
-  scrubbing=true;$('cur').textContent=fmt(e.target.value/1000*d);$('dur').textContent=durText(e.target.value/1000*d,d);$('seek').style.setProperty('--p',e.target.value/10+'%');
+  scrubbing=true;$('seekwrap').classList.add('drag');$('cur').textContent=fmt(e.target.value/1000*d);$('dur').textContent=durText(e.target.value/1000*d,d);setP(e.target.value/10+'%');
 };
 $('seek').onchange=e=>{
-  scrubbing=false;
+  scrubbing=false;$('seekwrap').classList.remove('drag');
   const d=trackLen();if(!d)return;
   const t=e.target.value/1000*d;
   if(!pst){au.currentTime=t;return}
@@ -637,11 +651,16 @@ function openNp(){
   npEl.classList.add('ex');document.documentElement.classList.add('np-open');
   history.pushState({np:1},'');requestAnimationFrame(()=>fitMq(npEl));
 }
-function closeNp(fromPop){
-  if(!npEl.classList.contains('ex'))return;
-  npEl.classList.remove('ex');npEl.style.transform='';document.documentElement.classList.remove('np-open');
+function closeNp(fromPop,instant){
+  if(!npEl.classList.contains('ex')||closingNp)return;
+  document.documentElement.classList.remove('np-open');
   if(!fromPop&&history.state&&history.state.np)history.back();
-  requestAnimationFrame(()=>fitMq(npEl));
+  const done=()=>{npEl.classList.remove('ex','closing');npEl.style.transform='';npEl.style.transition='';closingNp=false;requestAnimationFrame(()=>fitMq(npEl))};
+  if(instant||reduced){done();return}
+  closingNp=true;
+  if(npEl.style.transform){npEl.style.transition='transform .3s var(--spring)';npEl.style.transform='translateY(100%)'}  // you dragged it: carry on from where your finger let go
+  else npEl.classList.add('closing');
+  setTimeout(done,300);
 }
 $('npmain').onclick=openNp;
 $('npx').onclick=()=>closeNp();
@@ -656,9 +675,9 @@ npEl.addEventListener('touchmove',e=>{
 },{passive:false});
 npEl.addEventListener('touchend',()=>{
   if(!dragging)return;dragging=false;
-  npEl.style.transition='transform .2s';
+  npEl.style.transition='transform .3s var(--spring)';
   if(dy>110)closeNp();else npEl.style.transform='';
-  dy=0;setTimeout(()=>{npEl.style.transition=''},250);
+  dy=0;setTimeout(()=>{if(!closingNp)npEl.style.transition=''},320);
 });
 
 /* devices, listening parties and "play on a device" (one shared state machine) */
@@ -772,7 +791,7 @@ function syncAudio(){  // makes THIS device's audio match the shared state (runs
     if(au.getAttribute('src')){au.pause();au.removeAttribute('src');au.load()}
     cur=s;const w=Math.min(wantNow(),st.dur||1e9);
     $('cur').textContent=fmt(w);$('dur').textContent=durText(w,st.dur||0);
-    if(!scrubbing){const p=st.dur?w/st.dur*1000:0;$('seek').style.setProperty('--p',p/10+'%');$('seek').value=p;$('prog').firstElementChild.style.width=p/10+'%'}
+    if(!scrubbing){const p=st.dur?w/st.dur*1000:0;setP(p/10+'%');$('seek').value=p;$('prog').firstElementChild.style.width=p/10+'%'}
     return;
   }
   const jump=lastSk!==null&&st.sk!==lastSk;lastSk=st.sk;

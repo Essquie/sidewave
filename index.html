@@ -129,8 +129,8 @@ input[type=range]{accent-color:var(--acc);width:100%}
 .nowbtn{width:32px;height:32px;min-width:32px;min-height:32px;border-radius:50%;background:var(--g);color:var(--onp);display:grid;place-items:center;flex:none;padding:0}
 .nowbtn svg{width:16px;height:16px}
 .seg{display:flex;gap:6px;margin:6px 0}
-.seg .pill{flex:1;opacity:.8}
-.seg .pill.on{background:var(--g);color:var(--onp);opacity:1}
+.seg .pill{flex:1;border:1px solid var(--line)}
+.seg .pill.on{background:var(--g);color:var(--onp);border-color:transparent}
 /* ---------- phone look: deep purple glass ---------- */
 @media (max-width:899px){
  :root[data-theme="dark"]{--bg:#0d0620;--s1:rgba(255,255,255,.07);--s2:rgba(255,255,255,.11);--ink:#f6f0ff;--soft:#b9abd9;--line:rgba(255,255,255,.14);--acc:#ff7ab8;--g:linear-gradient(135deg,#ff5c9d,#8b5cf6);--onp:#fff;--sec:rgba(255,111,174,.24);--onsec:#ffd6e8;--tonal:rgba(255,255,255,.13);--ontonal:#f6f0ff;--logo:#fff;--solid:#1d1040}
@@ -182,7 +182,7 @@ input[type=range]{accent-color:var(--acc);width:100%}
  #np.ex #title2{font-size:1.2rem;font-weight:700}
  #np.ex .np-head small{color:rgba(255,255,255,.76)}
  #np.ex .np-seek{order:1;display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;width:100%}
- #np.ex .np-seek input{grid-column:1/-1;grid-row:1}
+ #np.ex .seekwrap{grid-column:1/-1;grid-row:1;--trk:rgba(255,255,255,.38)}
  #np.ex .np-seek small{grid-row:2;color:rgba(255,255,255,.76);min-width:0;font-size:.78rem}
  #np.ex #cur{text-align:left}
  #np.ex #dur{text-align:right}
@@ -196,10 +196,6 @@ input[type=range]{accent-color:var(--acc);width:100%}
  #np.ex #devbtn{grid-row:2;grid-column:1}
  #np.ex #shuf{grid-row:2;grid-column:5}
  #np.ex #shuf.on{color:var(--acc)}
- #np.ex input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;margin:12px 0 6px;background:linear-gradient(to right,#ff5c9d var(--p,0%),rgba(255,255,255,.35) var(--p,0%))}
- #np.ex input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;border:3px solid #fff;background:conic-gradient(#ff5c9d,#8b5cf6,#2dd4bf,#ff5c9d)}
- #np.ex input[type=range]::-moz-range-track{background:transparent}
- #np.ex input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;border:3px solid #fff;background:#ff5c9d}
 }
 
 /* ---------- desktop dashboard ---------- */
@@ -254,11 +250,11 @@ input[type=range]{accent-color:var(--acc);width:100%}
  .np-right{display:flex;justify-content:flex-end;align-items:center;gap:10px}
  .np-right svg{width:20px;height:20px;color:var(--soft)}
  #vol{width:110px}
- #np input[type=range],#vol{-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;background:linear-gradient(to right,var(--ink) var(--p,0%),var(--line) var(--p,0%))}
- #np input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:var(--ink);opacity:0}
- #np:hover input[type=range]::-webkit-slider-thumb{opacity:1}
- #np input[type=range]::-moz-range-track{background:transparent}
- #np input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--ink)}
+ #vol{-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;background:linear-gradient(to right,var(--ink) var(--p,0%),var(--line) var(--p,0%))}
+ #vol::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:var(--ink);opacity:0}
+ #np:hover #vol::-webkit-slider-thumb{opacity:1}
+ #vol::-moz-range-track{background:transparent}
+ #vol::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--ink)}
  #pstat{left:28px}#unblock{right:28px}
 }
 @media (min-width:1200px){
@@ -316,6 +312,62 @@ dialog h3{font-size:1rem;margin:14px 0 6px}
 @media (min-width:900px){
  #selbar{left:calc(var(--sidew) + 12px);right:12px;bottom:96px}
  #toast{bottom:100px}
+}
+
+/* ---------- squiggly seek bar: a wavy line up to the knob, a straight line after it ---------- */
+.seekwrap{position:relative;flex:1;height:30px;--trk:color-mix(in srgb,var(--ink) 26%,transparent)}
+.seekwrap input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;-webkit-appearance:none;appearance:none;background:transparent}
+.seekwrap:focus-within{outline:3px solid var(--acc);outline-offset:2px;border-radius:14px}
+.sq-track{position:absolute;left:var(--p,0%);right:0;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:var(--trk)}
+.sq-fill{position:absolute;left:0;top:50%;width:var(--p,0%);height:16px;margin-top:-8px;background:var(--acc);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='16' viewBox='0 0 28 16'%3E%3Cpath d='M-14 8C-9.5 14.5 -4.5 14.5 0 8C4.5 1.5 9.5 1.5 14 8C18.5 14.5 23.5 14.5 28 8C32.5 1.5 37.5 1.5 42 8' fill='none' stroke='%23000' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E") repeat-x 0 50%/28px 16px;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='16' viewBox='0 0 28 16'%3E%3Cpath d='M-14 8C-9.5 14.5 -4.5 14.5 0 8C4.5 1.5 9.5 1.5 14 8C18.5 14.5 23.5 14.5 28 8C32.5 1.5 37.5 1.5 42 8' fill='none' stroke='%23000' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E") repeat-x 0 50%/28px 16px}
+.sq-knob{position:absolute;top:50%;left:var(--p,0%);width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--acc);box-shadow:0 1px 5px rgba(0,0,0,.3)}
+.seekwrap:not(.drag) .sq-track,.seekwrap:not(.drag) .sq-fill{transition:left .3s linear,width .3s linear}
+.seekwrap:not(.drag) .sq-knob{transition:left .3s linear}
+#np.is-playing .sq-fill{animation:sqflow 1.2s linear infinite}
+@keyframes sqflow{to{-webkit-mask-position:28px 50%;mask-position:28px 50%}}
+
+/* ---------- motion ---------- */
+:root{--spring:cubic-bezier(.32,.72,0,1);--pop:cubic-bezier(.34,1.56,.64,1)}
+button{transition:transform .3s var(--spring),background-color .22s,color .22s,opacity .22s}
+button:active{transform:scale(.94)}
+.row .main:active,.hcard:active,.acard:active{transform:scale(.97)}
+#pghome:not([hidden]),#pglib:not([hidden]),#pgprofile:not([hidden]),#pgusers:not([hidden]){animation:pgin .45s var(--spring) both}
+@keyframes pgin{from{opacity:0;transform:translateY(14px) scale(.992)}to{opacity:1;transform:none}}
+.row.enter,.hcard.enter{animation:rowin .5s var(--spring) both;animation-delay:calc(var(--i,0)*30ms)}
+@keyframes rowin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.heart.pop{animation:heartpop .5s var(--pop)}
+@keyframes heartpop{0%{transform:scale(.6)}50%{transform:scale(1.35)}100%{transform:scale(1)}}
+dialog[open]{animation:sheetin .5s var(--spring)}
+dialog[open]::backdrop{animation:fadein .35s ease}
+dialog.closing{animation:sheetout .22s cubic-bezier(.4,0,1,1) forwards}
+dialog.closing::backdrop{animation:fadeout .22s ease forwards}
+@keyframes sheetin{from{opacity:0;transform:translateY(26px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes sheetout{to{opacity:0;transform:translateY(18px) scale(.97)}}
+@keyframes fadein{from{opacity:0}}
+@keyframes fadeout{to{opacity:0}}
+#np:not([hidden]){animation:npappear .55s var(--spring)}
+@keyframes npappear{from{opacity:0;transform:translateY(24px) scale(.96)}to{opacity:1;transform:none}}
+.menu{transform-origin:top right;animation:menuin .3s var(--spring)}
+@keyframes menuin{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+#toast:not([hidden]){animation:toastin .45s var(--spring)}
+@keyframes toastin{from{opacity:0;transform:translate(-50%,14px) scale(.95)}to{opacity:1;transform:translate(-50%,0)}}
+#selbar:not([hidden]){animation:selin .45s var(--spring)}
+@keyframes selin{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+#pstat:not([hidden]){animation:fadein .3s ease}
+/* phones: popups slide up from the bottom as solid sheets (no see-through glass, so the text is easy to read) */
+@media (max-width:899px){
+ dialog{margin:auto 0 0;width:100%;max-width:100%;max-height:90dvh;overflow:auto;border-radius:28px 28px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+ dialog,.menu,#selbar{background:var(--solid);border:1px solid var(--line)}
+ @keyframes sheetin{from{transform:translateY(100%)}to{transform:none}}
+ @keyframes sheetout{to{transform:translateY(100%)}}
+ #np.ex{animation:npopen .55s var(--spring)}
+ #np.ex.closing{animation:npclose .3s cubic-bezier(.4,0,1,1) forwards}
+ @keyframes npopen{from{opacity:.4;transform:translateY(34%) scale(.94);border-radius:28px}to{opacity:1;transform:none}}
+ @keyframes npclose{to{transform:translateY(100%);opacity:.6}}
+}
+@media (prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+ #np.is-playing .sq-fill{animation:none}
 }
 </style>
 </head>
@@ -435,7 +487,7 @@ dialog h3{font-size:1rem;margin:14px 0 6px}
 <button class="ib" id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
 <button class="ib" id="devbtn" aria-label="Play on a device"><svg viewBox="0 0 24 24"><path d="M4 6h18V4H4c-1.1 0-2 .9-2 2v11H0v3h14v-3H4V6zm19 2h-6c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h6c.55 0 1-.45 1-1V9c0-.55-.45-1-1-1zm-1 9h-4v-7h4v7z"/></svg></button>
 </div>
-<div class="np-seek"><small id="cur">0:00</small><input type="range" id="seek" value="0" max="1000" aria-label="Seek"><small id="dur">0:00</small></div>
+<div class="np-seek"><small id="cur">0:00</small><div class="seekwrap" id="seekwrap"><div class="sq-track"></div><div class="sq-fill"></div><div class="sq-knob"></div><input type="range" id="seek" value="0" max="1000" aria-label="Seek"></div><small id="dur">0:00</small></div>
 </div>
 <div class="np-right"><button class="ib" id="devbtn2" aria-label="Play on a device"><svg viewBox="0 0 24 24"><path d="M4 6h18V4H4c-1.1 0-2 .9-2 2v11H0v3h14v-3H4V6zm19 2h-6c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h6c.55 0 1-.45 1-1V9c0-.55-.45-1-1-1zm-1 9h-4v-7h4v7z"/></svg></button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg><input type="range" id="vol" min="0" max="100" value="100" aria-label="Volume"></div>
 <div id="prog"><i></i></div>

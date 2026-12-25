@@ -90,3 +90,9 @@ Phone look
 - Deep purple glass style (dark) or lilac glass (light): big artwork card on Home, glass list panels, floating
   nav, and a full-screen player with artwork behind a glass control card (time left, shuffle, Play on).
 - The desktop layout is unchanged (black with lime accents).
+
+Look and feel (latest)
+- Popups (party box, menus, selection bar) are solid on phones, so the text is easy to read; they slide up as sheets.
+- Seek bar: a wavy line up to the knob (flows while a song plays), a straight line after it. Uses the theme colour.
+- Smooth, springy motion everywhere: pages and lists glide in, buttons press down, hearts pop, sheets and the
+  full-screen player slide away. Turned off automatically if the phone's "reduce motion" setting is on.
